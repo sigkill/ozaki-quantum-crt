@@ -1,0 +1,65 @@
+{
+  "problem": "shor_N15_a7",
+  "generator": 7,
+  "modulus": 15,
+  "group_order": 4,
+  "crt_moduli": [
+    4
+  ],
+  "extra_pe": 2,
+  "circuits": [
+    {
+      "filename": "shor_N15_a7_mod4_bit0.qasm",
+      "modulus": 4,
+      "bit_index": 0,
+      "n_pe_total": 4,
+      "prev_bits": [],
+      "qubits": 16,
+      "cx_gates": 751,
+      "total_gates": 2818,
+      "depth": 1942
+    },
+    {
+      "filename": "shor_N15_a7_mod4_bit1.qasm",
+      "modulus": 4,
+      "bit_index": 1,
+      "n_pe_total": 4,
+      "prev_bits": [
+        0
+      ],
+      "qubits": 16,
+      "cx_gates": 736,
+      "total_gates": 2748,
+      "depth": 1881
+    },
+    {
+      "filename": "shor_N15_a7_mod4_bit2.qasm",
+      "modulus": 4,
+      "bit_index": 2,
+      "n_pe_total": 4,
+      "prev_bits": [
+        0,
+        0
+      ],
+      "qubits": 16,
+      "cx_gates": 0,
+      "total_gates": 1,
+      "depth": 1
+    },
+    {
+      "filename": "shor_N15_a7_mod4_bit3.qasm",
+      "modulus": 4,
+      "bit_index": 3,
+      "n_pe_total": 4,
+      "prev_bits": [
+        0,
+        0,
+        0
+      ],
+      "qubits": 16,
+      "cx_gates": 0,
+      "total_gates": 1,
+      "depth": 1
+    }
+  ]
+}

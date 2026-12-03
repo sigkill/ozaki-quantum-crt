@@ -1,0 +1,115 @@
+{
+  "problem": "shor_factoring",
+  "N": 35,
+  "a": 2,
+  "order_r": 12,
+  "crt_moduli": [
+    4,
+    3
+  ],
+  "circuits": [
+    {
+      "filename": "shor_N35_a2_mod4_bit0.qasm",
+      "crt_modulus": 4,
+      "bit_index": 0,
+      "n_qubits": 7,
+      "depth": 4854,
+      "cx_count": 0,
+      "total_gates": 5195,
+      "gate_counts": {
+        "ccx": 1783,
+        "cu": 1538,
+        "crz": 1193,
+        "u3": 354,
+        "u1": 156,
+        "crx": 65,
+        "cry": 42,
+        "cp": 33,
+        "u2": 15,
+        "rzx": 5,
+        "ryy": 5,
+        "rzz": 3,
+        "h": 1,
+        "x": 1,
+        "measure": 1
+      }
+    },
+    {
+      "filename": "shor_N35_a2_mod4_bit1.qasm",
+      "crt_modulus": 4,
+      "bit_index": 1,
+      "n_qubits": 7,
+      "depth": 4860,
+      "cx_count": 0,
+      "total_gates": 5201,
+      "gate_counts": {
+        "ccx": 1783,
+        "cu": 1538,
+        "crz": 1185,
+        "u3": 359,
+        "u1": 156,
+        "cry": 60,
+        "rzz": 54,
+        "crx": 35,
+        "rzx": 14,
+        "u2": 10,
+        "ryy": 3,
+        "h": 1,
+        "x": 1,
+        "cp": 1,
+        "measure": 1
+      }
+    },
+    {
+      "filename": "shor_N35_a2_mod3_bit0.qasm",
+      "crt_modulus": 3,
+      "bit_index": 0,
+      "n_qubits": 7,
+      "depth": 4862,
+      "cx_count": 0,
+      "total_gates": 5203,
+      "gate_counts": {
+        "ccx": 1783,
+        "cu": 1538,
+        "crz": 1183,
+        "u3": 354,
+        "u1": 153,
+        "cp": 70,
+        "crx": 60,
+        "u2": 21,
+        "cry": 14,
+        "rzx": 13,
+        "ryy": 10,
+        "h": 1,
+        "x": 1,
+        "rzz": 1,
+        "measure": 1
+      }
+    },
+    {
+      "filename": "shor_N35_a2_mod3_bit1.qasm",
+      "crt_modulus": 3,
+      "bit_index": 1,
+      "n_qubits": 7,
+      "depth": 4872,
+      "cx_count": 0,
+      "total_gates": 5213,
+      "gate_counts": {
+        "ccx": 1783,
+        "cu": 1538,
+        "crz": 1195,
+        "u3": 386,
+        "u1": 147,
+        "rzx": 78,
+        "crx": 46,
+        "cry": 21,
+        "rzz": 12,
+        "cp": 3,
+        "h": 1,
+        "x": 1,
+        "u2": 1,
+        "measure": 1
+      }
+    }
+  ]
+}

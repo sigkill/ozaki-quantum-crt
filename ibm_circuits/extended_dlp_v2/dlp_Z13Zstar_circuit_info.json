@@ -1,0 +1,119 @@
+{
+  "problem": "dlp_Z13Zstar",
+  "generator": 2,
+  "modulus": 13,
+  "group_order": 12,
+  "crt_moduli": [
+    4,
+    3
+  ],
+  "extra_pe": 2,
+  "circuits": [
+    {
+      "filename": "dlp_Z13Zstar_mod4_bit0.qasm",
+      "modulus": 4,
+      "bit_index": 0,
+      "n_pe_total": 4,
+      "prev_bits": [],
+      "qubits": 16,
+      "cx_gates": 747,
+      "total_gates": 2814,
+      "depth": 1933
+    },
+    {
+      "filename": "dlp_Z13Zstar_mod4_bit1.qasm",
+      "modulus": 4,
+      "bit_index": 1,
+      "n_pe_total": 4,
+      "prev_bits": [
+        0
+      ],
+      "qubits": 16,
+      "cx_gates": 420,
+      "total_gates": 1577,
+      "depth": 1088
+    },
+    {
+      "filename": "dlp_Z13Zstar_mod4_bit2.qasm",
+      "modulus": 4,
+      "bit_index": 2,
+      "n_pe_total": 4,
+      "prev_bits": [
+        0,
+        0
+      ],
+      "qubits": 16,
+      "cx_gates": 0,
+      "total_gates": 1,
+      "depth": 1
+    },
+    {
+      "filename": "dlp_Z13Zstar_mod4_bit3.qasm",
+      "modulus": 4,
+      "bit_index": 3,
+      "n_pe_total": 4,
+      "prev_bits": [
+        0,
+        0,
+        0
+      ],
+      "qubits": 16,
+      "cx_gates": 0,
+      "total_gates": 1,
+      "depth": 1
+    },
+    {
+      "filename": "dlp_Z13Zstar_mod3_bit0.qasm",
+      "modulus": 3,
+      "bit_index": 0,
+      "n_pe_total": 4,
+      "prev_bits": [],
+      "qubits": 16,
+      "cx_gates": 747,
+      "total_gates": 2808,
+      "depth": 1932
+    },
+    {
+      "filename": "dlp_Z13Zstar_mod3_bit1.qasm",
+      "modulus": 3,
+      "bit_index": 1,
+      "n_pe_total": 4,
+      "prev_bits": [
+        0
+      ],
+      "qubits": 16,
+      "cx_gates": 750,
+      "total_gates": 2807,
+      "depth": 1927
+    },
+    {
+      "filename": "dlp_Z13Zstar_mod3_bit2.qasm",
+      "modulus": 3,
+      "bit_index": 2,
+      "n_pe_total": 4,
+      "prev_bits": [
+        0,
+        0
+      ],
+      "qubits": 16,
+      "cx_gates": 747,
+      "total_gates": 2808,
+      "depth": 1932
+    },
+    {
+      "filename": "dlp_Z13Zstar_mod3_bit3.qasm",
+      "modulus": 3,
+      "bit_index": 3,
+      "n_pe_total": 4,
+      "prev_bits": [
+        0,
+        0,
+        0
+      ],
+      "qubits": 16,
+      "cx_gates": 750,
+      "total_gates": 2807,
+      "depth": 1927
+    }
+  ]
+}

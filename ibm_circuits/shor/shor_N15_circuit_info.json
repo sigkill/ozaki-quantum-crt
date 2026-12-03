@@ -1,0 +1,59 @@
+{
+  "problem": "shor_factoring",
+  "N": 15,
+  "a": 7,
+  "order_r": 4,
+  "crt_moduli": [
+    4
+  ],
+  "circuits": [
+    {
+      "filename": "shor_N15_a7_mod4_bit0.qasm",
+      "crt_modulus": 4,
+      "bit_index": 0,
+      "n_qubits": 5,
+      "depth": 272,
+      "cx_count": 0,
+      "total_gates": 293,
+      "gate_counts": {
+        "cu": 98,
+        "ccx": 95,
+        "crz": 56,
+        "u3": 20,
+        "u1": 10,
+        "crx": 4,
+        "rzx": 3,
+        "cry": 2,
+        "h": 1,
+        "x": 1,
+        "rzz": 1,
+        "u2": 1,
+        "measure": 1
+      }
+    },
+    {
+      "filename": "shor_N15_a7_mod4_bit1.qasm",
+      "crt_modulus": 4,
+      "bit_index": 1,
+      "n_qubits": 5,
+      "depth": 265,
+      "cx_count": 0,
+      "total_gates": 286,
+      "gate_counts": {
+        "cu": 98,
+        "ccx": 95,
+        "crz": 51,
+        "u3": 20,
+        "u1": 10,
+        "cry": 3,
+        "crx": 3,
+        "h": 1,
+        "x": 1,
+        "rzx": 1,
+        "cp": 1,
+        "u2": 1,
+        "measure": 1
+      }
+    }
+  ]
+}

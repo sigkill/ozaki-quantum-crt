@@ -1,0 +1,107 @@
+{
+  "Z/13Z*": {
+    "group": "Z/13Z*",
+    "generator": 2,
+    "prime": 13,
+    "order": 12,
+    "crt_moduli": [
+      4,
+      3
+    ],
+    "circuits": [
+      {
+        "filename": "dlp_Z13Zstar_mod4_bit0.qasm",
+        "crt_modulus": 4,
+        "bit_index": 0,
+        "n_qubits": 5,
+        "depth": 272,
+        "total_gates": 293
+      },
+      {
+        "filename": "dlp_Z13Zstar_mod4_bit1.qasm",
+        "crt_modulus": 4,
+        "bit_index": 1,
+        "n_qubits": 5,
+        "depth": 151,
+        "total_gates": 160
+      },
+      {
+        "filename": "dlp_Z13Zstar_mod3_bit0.qasm",
+        "crt_modulus": 3,
+        "bit_index": 0,
+        "n_qubits": 5,
+        "depth": 270,
+        "total_gates": 291
+      },
+      {
+        "filename": "dlp_Z13Zstar_mod3_bit1.qasm",
+        "crt_modulus": 3,
+        "bit_index": 1,
+        "n_qubits": 5,
+        "depth": 271,
+        "total_gates": 291
+      }
+    ]
+  },
+  "Z/31Z*": {
+    "group": "Z/31Z*",
+    "generator": 3,
+    "prime": 31,
+    "order": 30,
+    "crt_moduli": [
+      2,
+      3,
+      5
+    ],
+    "circuits": [
+      {
+        "filename": "dlp_Z31Zstar_mod2_bit0.qasm",
+        "crt_modulus": 2,
+        "bit_index": 0,
+        "n_qubits": 6,
+        "depth": 1147,
+        "total_gates": 1231
+      },
+      {
+        "filename": "dlp_Z31Zstar_mod3_bit0.qasm",
+        "crt_modulus": 3,
+        "bit_index": 0,
+        "n_qubits": 6,
+        "depth": 1168,
+        "total_gates": 1253
+      },
+      {
+        "filename": "dlp_Z31Zstar_mod3_bit1.qasm",
+        "crt_modulus": 3,
+        "bit_index": 1,
+        "n_qubits": 6,
+        "depth": 1170,
+        "total_gates": 1255
+      },
+      {
+        "filename": "dlp_Z31Zstar_mod5_bit0.qasm",
+        "crt_modulus": 5,
+        "bit_index": 0,
+        "n_qubits": 6,
+        "depth": 1164,
+        "total_gates": 1249
+      },
+      {
+        "filename": "dlp_Z31Zstar_mod5_bit1.qasm",
+        "crt_modulus": 5,
+        "bit_index": 1,
+        "n_qubits": 6,
+        "depth": 1170,
+        "total_gates": 1255
+      },
+      {
+        "filename": "dlp_Z31Zstar_mod5_bit2.qasm",
+        "crt_modulus": 5,
+        "bit_index": 2,
+        "n_qubits": 6,
+        "depth": 1162,
+        "total_gates": 1247
+      }
+    ]
+  }
+}

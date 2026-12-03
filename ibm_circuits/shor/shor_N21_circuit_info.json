@@ -1,0 +1,84 @@
+{
+  "problem": "shor_factoring",
+  "N": 21,
+  "a": 2,
+  "order_r": 6,
+  "crt_moduli": [
+    2,
+    3
+  ],
+  "circuits": [
+    {
+      "filename": "shor_N21_a2_mod2_bit0.qasm",
+      "crt_modulus": 2,
+      "bit_index": 0,
+      "n_qubits": 6,
+      "depth": 1166,
+      "cx_count": 0,
+      "total_gates": 1251,
+      "gate_counts": {
+        "ccx": 423,
+        "cu": 386,
+        "crz": 280,
+        "u3": 93,
+        "u1": 37,
+        "cry": 15,
+        "cp": 5,
+        "crx": 5,
+        "rzx": 2,
+        "u2": 2,
+        "h": 1,
+        "x": 1,
+        "measure": 1
+      }
+    },
+    {
+      "filename": "shor_N21_a2_mod3_bit0.qasm",
+      "crt_modulus": 3,
+      "bit_index": 0,
+      "n_qubits": 6,
+      "depth": 1168,
+      "cx_count": 0,
+      "total_gates": 1253,
+      "gate_counts": {
+        "ccx": 423,
+        "cu": 386,
+        "crz": 285,
+        "u3": 86,
+        "u1": 38,
+        "crx": 11,
+        "cry": 7,
+        "u2": 7,
+        "rzx": 4,
+        "ryy": 2,
+        "h": 1,
+        "x": 1,
+        "rxx": 1,
+        "measure": 1
+      }
+    },
+    {
+      "filename": "shor_N21_a2_mod3_bit1.qasm",
+      "crt_modulus": 3,
+      "bit_index": 1,
+      "n_qubits": 6,
+      "depth": 1157,
+      "cx_count": 0,
+      "total_gates": 1242,
+      "gate_counts": {
+        "ccx": 423,
+        "cu": 386,
+        "crz": 269,
+        "u3": 94,
+        "u1": 37,
+        "crx": 16,
+        "cry": 7,
+        "cp": 6,
+        "h": 1,
+        "x": 1,
+        "u2": 1,
+        "measure": 1
+      }
+    }
+  ]
+}

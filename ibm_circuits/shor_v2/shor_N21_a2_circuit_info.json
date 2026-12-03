@@ -1,0 +1,104 @@
+{
+  "problem": "shor_N21_a2",
+  "generator": 2,
+  "modulus": 21,
+  "group_order": 6,
+  "crt_moduli": [
+    2,
+    3
+  ],
+  "extra_pe": 2,
+  "circuits": [
+    {
+      "filename": "shor_N21_a2_mod2_bit0.qasm",
+      "modulus": 2,
+      "bit_index": 0,
+      "n_pe_total": 3,
+      "prev_bits": [],
+      "qubits": 16,
+      "cx_gates": 3317,
+      "total_gates": 12245,
+      "depth": 8460
+    },
+    {
+      "filename": "shor_N21_a2_mod2_bit1.qasm",
+      "modulus": 2,
+      "bit_index": 1,
+      "n_pe_total": 3,
+      "prev_bits": [
+        0
+      ],
+      "qubits": 16,
+      "cx_gates": 0,
+      "total_gates": 1,
+      "depth": 1
+    },
+    {
+      "filename": "shor_N21_a2_mod2_bit2.qasm",
+      "modulus": 2,
+      "bit_index": 2,
+      "n_pe_total": 3,
+      "prev_bits": [
+        0,
+        0
+      ],
+      "qubits": 16,
+      "cx_gates": 0,
+      "total_gates": 1,
+      "depth": 1
+    },
+    {
+      "filename": "shor_N21_a2_mod3_bit0.qasm",
+      "modulus": 3,
+      "bit_index": 0,
+      "n_pe_total": 4,
+      "prev_bits": [],
+      "qubits": 16,
+      "cx_gates": 3323,
+      "total_gates": 12264,
+      "depth": 8479
+    },
+    {
+      "filename": "shor_N21_a2_mod3_bit1.qasm",
+      "modulus": 3,
+      "bit_index": 1,
+      "n_pe_total": 4,
+      "prev_bits": [
+        0
+      ],
+      "qubits": 16,
+      "cx_gates": 3303,
+      "total_gates": 12015,
+      "depth": 8333
+    },
+    {
+      "filename": "shor_N21_a2_mod3_bit2.qasm",
+      "modulus": 3,
+      "bit_index": 2,
+      "n_pe_total": 4,
+      "prev_bits": [
+        0,
+        0
+      ],
+      "qubits": 16,
+      "cx_gates": 3323,
+      "total_gates": 12264,
+      "depth": 8479
+    },
+    {
+      "filename": "shor_N21_a2_mod3_bit3.qasm",
+      "modulus": 3,
+      "bit_index": 3,
+      "n_pe_total": 4,
+      "prev_bits": [
+        0,
+        0,
+        0
+      ],
+      "qubits": 16,
+      "cx_gates": 3303,
+      "total_gates": 12015,
+      "depth": 8333
+    }
+  ]
+}

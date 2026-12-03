@@ -1,0 +1,219 @@
+{
+  "project": "CRT-Ozaki Phase Estimation",
+  "authors": "sigkill & Claude",
+  "date": "2026-12-03",
+  "description": "Discrete log in Z/7Z* using CRT-decomposed phase estimation",
+  "group": {
+    "modulus": 7,
+    "generator": 3,
+    "target": 5,
+    "order": 6,
+    "secret_k": 5
+  },
+  "crt_moduli": [
+    2,
+    3,
+    5
+  ],
+  "shots_recommended": 4096,
+  "circuits": {
+    "crt_mod2": {
+      "type": "CRT modular",
+      "modulus": 2,
+      "pe_qubits": 3,
+      "total_qubits": 6,
+      "depth": 400,
+      "cx_gates": 148,
+      "total_gates": 597,
+      "files": [
+        "crt_mod2.qasm",
+        "crt_mod2.qpy"
+      ],
+      "purpose": "Estimates k mod 2 = 1"
+    },
+    "crt_mod3": {
+      "type": "CRT modular",
+      "modulus": 3,
+      "pe_qubits": 4,
+      "total_qubits": 7,
+      "depth": 1414,
+      "cx_gates": 556,
+      "total_gates": 2156,
+      "files": [
+        "crt_mod3.qasm",
+        "crt_mod3.qpy"
+      ],
+      "purpose": "Estimates k mod 3 = 2"
+    },
+    "crt_mod5": {
+      "type": "CRT modular",
+      "modulus": 5,
+      "pe_qubits": 5,
+      "total_qubits": 8,
+      "depth": 1810,
+      "cx_gates": 717,
+      "total_gates": 2770,
+      "files": [
+        "crt_mod5.qasm",
+        "crt_mod5.qpy"
+      ],
+      "purpose": "Estimates k mod 5 = 0"
+    },
+    "standard_qpe": {
+      "type": "Standard QPE baseline",
+      "pe_qubits": 5,
+      "total_qubits": 8,
+      "depth": 1813,
+      "cx_gates": 717,
+      "total_gates": 2777,
+      "files": [
+        "standard_qpe.qasm",
+        "standard_qpe.qpy"
+      ]
+    },
+    "semiclassical_mod2_bit0": {
+      "type": "Semiclassical IPE bit",
+      "modulus": 2,
+      "bit": 0,
+      "total_qubits": 4,
+      "depth": 384,
+      "cx_gates": 142,
+      "total_gates": 572,
+      "files": [
+        "semiclassical_mod2_bit0.qasm"
+      ]
+    },
+    "semiclassical_mod2_bit1": {
+      "type": "Semiclassical IPE bit",
+      "modulus": 2,
+      "bit": 1,
+      "total_qubits": 4,
+      "depth": 29,
+      "cx_gates": 4,
+      "total_gates": 38,
+      "files": [
+        "semiclassical_mod2_bit1.qasm"
+      ]
+    },
+    "semiclassical_mod2_bit2": {
+      "type": "Semiclassical IPE bit",
+      "modulus": 2,
+      "bit": 2,
+      "total_qubits": 4,
+      "depth": 29,
+      "cx_gates": 4,
+      "total_gates": 38,
+      "files": [
+        "semiclassical_mod2_bit2.qasm"
+      ]
+    },
+    "semiclassical_mod3_bit0": {
+      "type": "Semiclassical IPE bit",
+      "modulus": 3,
+      "bit": 0,
+      "total_qubits": 4,
+      "depth": 373,
+      "cx_gates": 139,
+      "total_gates": 572,
+      "files": [
+        "semiclassical_mod3_bit0.qasm"
+      ]
+    },
+    "semiclassical_mod3_bit1": {
+      "type": "Semiclassical IPE bit",
+      "modulus": 3,
+      "bit": 1,
+      "total_qubits": 4,
+      "depth": 375,
+      "cx_gates": 139,
+      "total_gates": 579,
+      "files": [
+        "semiclassical_mod3_bit1.qasm"
+      ]
+    },
+    "semiclassical_mod3_bit2": {
+      "type": "Semiclassical IPE bit",
+      "modulus": 3,
+      "bit": 2,
+      "total_qubits": 4,
+      "depth": 377,
+      "cx_gates": 139,
+      "total_gates": 575,
+      "files": [
+        "semiclassical_mod3_bit2.qasm"
+      ]
+    },
+    "semiclassical_mod3_bit3": {
+      "type": "Semiclassical IPE bit",
+      "modulus": 3,
+      "bit": 3,
+      "total_qubits": 4,
+      "depth": 375,
+      "cx_gates": 139,
+      "total_gates": 579,
+      "files": [
+        "semiclassical_mod3_bit3.qasm"
+      ]
+    },
+    "semiclassical_mod5_bit0": {
+      "type": "Semiclassical IPE bit",
+      "modulus": 5,
+      "bit": 0,
+      "total_qubits": 4,
+      "depth": 439,
+      "cx_gates": 157,
+      "total_gates": 650,
+      "files": [
+        "semiclassical_mod5_bit0.qasm"
+      ]
+    },
+    "semiclassical_mod5_bit1": {
+      "type": "Semiclassical IPE bit",
+      "modulus": 5,
+      "bit": 1,
+      "total_qubits": 4,
+      "depth": 377,
+      "cx_gates": 139,
+      "total_gates": 575,
+      "files": [
+        "semiclassical_mod5_bit1.qasm"
+      ]
+    },
+    "semiclassical_mod5_bit2": {
+      "type": "Semiclassical IPE bit",
+      "modulus": 5,
+      "bit": 2,
+      "total_qubits": 4,
+      "depth": 375,
+      "cx_gates": 139,
+      "total_gates": 579,
+      "files": [
+        "semiclassical_mod5_bit2.qasm"
+      ]
+    },
+    "semiclassical_mod5_bit3": {
+      "type": "Semiclassical IPE bit",
+      "modulus": 5,
+      "bit": 3,
+      "total_qubits": 4,
+      "depth": 377,
+      "cx_gates": 139,
+      "total_gates": 575,
+      "files": [
+        "semiclassical_mod5_bit3.qasm"
+      ]
+    },
+    "semiclassical_mod5_bit4": {
+      "type": "Semiclassical IPE bit",
+      "modulus": 5,
+      "bit": 4,
+      "total_qubits": 4,
+      "depth": 375,
+      "cx_gates": 139,
+      "total_gates": 578,
+      "files": [
+        "semiclassical_mod5_bit4.qasm"
+      ]
+    }
+  }
+}

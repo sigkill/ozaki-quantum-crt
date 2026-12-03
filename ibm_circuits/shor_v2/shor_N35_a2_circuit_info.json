@@ -1,0 +1,119 @@
+{
+  "problem": "shor_N35_a2",
+  "generator": 2,
+  "modulus": 35,
+  "group_order": 12,
+  "crt_moduli": [
+    4,
+    3
+  ],
+  "extra_pe": 2,
+  "circuits": [
+    {
+      "filename": "shor_N35_a2_mod4_bit0.qasm",
+      "modulus": 4,
+      "bit_index": 0,
+      "n_pe_total": 4,
+      "prev_bits": [],
+      "qubits": 16,
+      "cx_gates": 14003,
+      "total_gates": 50970,
+      "depth": 35315
+    },
+    {
+      "filename": "shor_N35_a2_mod4_bit1.qasm",
+      "modulus": 4,
+      "bit_index": 1,
+      "n_pe_total": 4,
+      "prev_bits": [
+        0
+      ],
+      "qubits": 16,
+      "cx_gates": 14017,
+      "total_gates": 51059,
+      "depth": 35381
+    },
+    {
+      "filename": "shor_N35_a2_mod4_bit2.qasm",
+      "modulus": 4,
+      "bit_index": 2,
+      "n_pe_total": 4,
+      "prev_bits": [
+        0,
+        0
+      ],
+      "qubits": 16,
+      "cx_gates": 0,
+      "total_gates": 1,
+      "depth": 1
+    },
+    {
+      "filename": "shor_N35_a2_mod4_bit3.qasm",
+      "modulus": 4,
+      "bit_index": 3,
+      "n_pe_total": 4,
+      "prev_bits": [
+        0,
+        0,
+        0
+      ],
+      "qubits": 16,
+      "cx_gates": 0,
+      "total_gates": 1,
+      "depth": 1
+    },
+    {
+      "filename": "shor_N35_a2_mod3_bit0.qasm",
+      "modulus": 3,
+      "bit_index": 0,
+      "n_pe_total": 4,
+      "prev_bits": [],
+      "qubits": 16,
+      "cx_gates": 14009,
+      "total_gates": 51022,
+      "depth": 35342
+    },
+    {
+      "filename": "shor_N35_a2_mod3_bit1.qasm",
+      "modulus": 3,
+      "bit_index": 1,
+      "n_pe_total": 4,
+      "prev_bits": [
+        0
+      ],
+      "qubits": 16,
+      "cx_gates": 14019,
+      "total_gates": 51093,
+      "depth": 35416
+    },
+    {
+      "filename": "shor_N35_a2_mod3_bit2.qasm",
+      "modulus": 3,
+      "bit_index": 2,
+      "n_pe_total": 4,
+      "prev_bits": [
+        0,
+        0
+      ],
+      "qubits": 16,
+      "cx_gates": 14009,
+      "total_gates": 51022,
+      "depth": 35342
+    },
+    {
+      "filename": "shor_N35_a2_mod3_bit3.qasm",
+      "modulus": 3,
+      "bit_index": 3,
+      "n_pe_total": 4,
+      "prev_bits": [
+        0,
+        0,
+        0
+      ],
+      "qubits": 16,
+      "cx_gates": 14019,
+      "total_gates": 51093,
+      "depth": 35416
+    }
+  ]
+}
