@@ -23,7 +23,7 @@ Additionally: 136-qubit ECDLP record on ibm_kingston (135-bit curve, 28x phase p
 
 ### Paper
 - **[`CRT-Ozaki_Quantum_Phase_Estimation_2026.pdf`](CRT-Ozaki_Quantum_Phase_Estimation_2026.pdf)** — Full paper (PDF, 9 pages)
-- [`paper_full.md`](paper_full.md) — Full paper (Markdown source)
+- [`CRT-Ozaki_Quantum_Phase_Estimation_2026.md`](CRT-Ozaki_Quantum_Phase_Estimation_2026.md) — Full paper (Markdown source)
 - [`SUMMARY.md`](SUMMARY.md) — Plain-English summary for non-specialists
 - [`arxiv/main.tex`](arxiv/main.tex) — LaTeX source for arXiv submission
 - [`arxiv/references.bib`](arxiv/references.bib) — BibTeX references
@@ -61,7 +61,7 @@ numpy
 
 ## Authors
 
-sigkill (github.com/sigkill) & Claude (Anthropic)
+Robert Pielock (sigkill) (github.com/sigkill) & Claude (Anthropic)
 
 ## Acknowledgments
 

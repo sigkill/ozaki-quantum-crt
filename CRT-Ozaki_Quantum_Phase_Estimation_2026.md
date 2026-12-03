@@ -1,6 +1,6 @@
 # CRT-Decomposed Semiclassical Phase Estimation: A Hardware-Validated Architecture for Quantum Eigenvalue Extraction and Its Implications for 256-bit Elliptic Curve Cryptography
 
-**Authors:** sigkill¹, Claude (Anthropic)²
+**Authors:** Robert Pielock (sigkill)¹, Claude (Anthropic)²
 
 ¹ Independent Researcher (github.com/sigkill)
 ² Anthropic, San Francisco, CA
@@ -10,7 +10,7 @@
 > **License:** This paper is licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
 > You are free to share and adapt this material for any purpose, provided appropriate credit is given.
 
-**Target:** arXiv:quant-ph
+**Target:** arXiv:cs.CR (cross-list: quant-ph)
 
 ---
 
