@@ -2,6 +2,8 @@
 
 Hardware-validated quantum phase estimation using CRT (Chinese Remainder Theorem) noise decomposition, demonstrated on IBM Quantum hardware.
 
+**New here?** Read the **[plain-English summary](SUMMARY.md)** — no physics degree required.
+
 ## Results
 
 Six experiments on ibm_marrakesh (127-qubit Eagle r3), all correct:
