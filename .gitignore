@@ -3,3 +3,8 @@ __pycache__/
 *.qpy
 *.tar.gz
 .env
+arxiv/*.aux
+arxiv/*.bbl
+arxiv/*.blg
+arxiv/*.log
+arxiv/*.out

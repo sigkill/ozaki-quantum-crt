@@ -59,6 +59,16 @@ numpy
 
 sigkill (github.com/sigkill) & Claude (Anthropic)
 
+## Acknowledgments
+
+We are deeply grateful to **IBM Quantum** for providing free and open access to their world-class quantum processors. The ibm_marrakesh (127-qubit Eagle r3) and ibm_kingston (156-qubit Heron r2) systems made every experiment in this paper possible. IBM's commitment to open quantum computing access through their free-tier Open Plan is a model for how breakthrough science should be enabled — thank you.
+
+## Support This Research
+
+If you find this work valuable and wish to support continued independent quantum cryptography research, Bitcoin donations are gratefully accepted:
+
+**`3R1wCfb2fYs2B8hLmsQiaD82SooR3DcATZ`**
+
 ## License
 
 - **Code:** [Apache License 2.0](LICENSE)

@@ -553,7 +553,7 @@ This ensures all results reported in this paper are reproducible by any research
 
 ## Code and Data Availability
 
-All code, circuits, and results are available at: [repository URL TBD]
+All code, circuits, and results are available at: https://github.com/sigkill/ozaki-quantum-crt
 
 **Core files:**
 - `ozaki_quantum_demo.py` — CRT-Ozaki demonstration (DLP, all groups)
@@ -563,6 +563,14 @@ All code, circuits, and results are available at: [repository URL TBD]
 - `ibm_circuits/` — All 51 hardware-ready QASM files
 - `submit_all.py` — Automated IBM Quantum submission with safety checks
 - `reconstruct.py` — Interactive CRT reconstruction from hardware results
+
+---
+
+## Acknowledgments
+
+We are deeply grateful to IBM Quantum for providing free and open access to their world-class quantum processors, without which this research would not have been possible. The ibm_marrakesh (127-qubit Eagle r3) and ibm_kingston (156-qubit Heron r2) systems delivered the reliable, high-fidelity hardware execution that made every experiment in this paper succeed. IBM's commitment to open quantum computing access through their free-tier Open Plan is a model for how breakthrough science should be enabled — thank you.
+
+**Support this research:** If you find this work valuable and wish to support continued independent quantum cryptography research, Bitcoin donations are gratefully accepted at: `3R1wCfb2fYs2B8hLmsQiaD82SooR3DcATZ`
 
 ---
 
