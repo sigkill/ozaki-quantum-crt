@@ -22,7 +22,11 @@ Additionally: 136-qubit ECDLP record on ibm_kingston (135-bit curve, 28x phase p
 ## Files
 
 ### Paper
-- `paper_full.md` — Full paper with all results, scaling analysis, and implications
+- **[`CRT-Ozaki_Quantum_Phase_Estimation_2026.pdf`](CRT-Ozaki_Quantum_Phase_Estimation_2026.pdf)** — Full paper (PDF, 9 pages)
+- [`paper_full.md`](paper_full.md) — Full paper (Markdown source)
+- [`SUMMARY.md`](SUMMARY.md) — Plain-English summary for non-specialists
+- [`arxiv/main.tex`](arxiv/main.tex) — LaTeX source for arXiv submission
+- [`arxiv/references.bib`](arxiv/references.bib) — BibTeX references
 
 ### Core Simulation
 - `ozaki_quantum_demo.py` — CRT-Ozaki DLP demonstration (Z/7Z*, Z/13Z*, Z/31Z*)
@@ -72,4 +76,4 @@ If you find this work valuable and wish to support continued independent quantum
 ## License
 
 - **Code:** [Apache License 2.0](LICENSE)
-- **Paper (`paper_full.md`):** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- **Paper (all formats):** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
