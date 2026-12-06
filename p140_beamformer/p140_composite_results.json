@@ -1,0 +1,14 @@
+{
+  "initial_bits": 139,
+  "crt_bits": 8554,
+  "zsig_bits": 34,
+  "fp_bits": 35,
+  "chi_bits": 1,
+  "total_reduction": 8624,
+  "remaining_bits": 0,
+  "combined_modulus_bits": 8554,
+  "num_curves": 34,
+  "num_residues": 344,
+  "feasible": true,
+  "elapsed": 0.007589817047119141
+}

@@ -1,0 +1,39 @@
+{
+  "curve": "y^2 = x^3 + 7 mod 5",
+  "group_order": 6,
+  "factorization": "2 \u00d7 3",
+  "prime_powers": [
+    2,
+    3
+  ],
+  "circuits": {
+    "2": {
+      "phase1": "circuits_crt_ozaki_test/ipe_G_mod2.qasm",
+      "phase2": "circuits_crt_ozaki_test/ipe_Q_mod2.qasm",
+      "cofactor": 3,
+      "c_G": 3,
+      "c_Q": 0,
+      "num_phase_bits": 2,
+      "data_qubits": 3,
+      "total_qubits": 4
+    },
+    "3": {
+      "phase1": "circuits_crt_ozaki_test/ipe_G_mod3.qasm",
+      "phase2": "circuits_crt_ozaki_test/ipe_Q_mod3.qasm",
+      "cofactor": 2,
+      "c_G": 2,
+      "c_Q": 2,
+      "num_phase_bits": 3,
+      "data_qubits": 3,
+      "total_qubits": 4
+    }
+  },
+  "generator": [
+    4,
+    1
+  ],
+  "public_key": [
+    3,
+    2
+  ]
+}

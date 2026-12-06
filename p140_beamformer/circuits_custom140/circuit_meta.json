@@ -1,0 +1,65 @@
+{
+  "curve": "custom140",
+  "field_bits": 141,
+  "total_qubits": 142,
+  "steps_generated": 5,
+  "target_steps": 20,
+  "avg_cx_per_step": 69.6,
+  "step_info": [
+    {
+      "step": 0,
+      "n_data_qubits": 141,
+      "total_qubits": 142,
+      "cx_count": 66,
+      "depth_estimate": 69,
+      "x_current_hex": "0x1c0020d25ba4ba4dc7bf01cdb0b9e31e2070",
+      "x_next_hex": "0x5db9dbe73adad456d6c95b23375451f99f1",
+      "hamming_distance": 66
+    },
+    {
+      "step": 1,
+      "n_data_qubits": 141,
+      "total_qubits": 142,
+      "cx_count": 64,
+      "depth_estimate": 67,
+      "x_current_hex": "0x1c0020d25ba4ba4dc7bf01cdb0b9e31e2070",
+      "x_next_hex": "0x1e3417ae12d93d83c966d0cbbcbeb1179219",
+      "hamming_distance": 64
+    },
+    {
+      "step": 2,
+      "n_data_qubits": 141,
+      "total_qubits": 142,
+      "cx_count": 81,
+      "depth_estimate": 84,
+      "x_current_hex": "0x1c0020d25ba4ba4dc7bf01cdb0b9e31e2070",
+      "x_next_hex": "0x16a71f0d2cbb45eff6913fc0967eb9025a5d",
+      "hamming_distance": 81
+    },
+    {
+      "step": 3,
+      "n_data_qubits": 141,
+      "total_qubits": 142,
+      "cx_count": 68,
+      "depth_estimate": 71,
+      "x_current_hex": "0x1c0020d25ba4ba4dc7bf01cdb0b9e31e2070",
+      "x_next_hex": "0x1f0c1fbc27dc466826de86e93bf2ccbb0364",
+      "hamming_distance": 68
+    },
+    {
+      "step": 4,
+      "n_data_qubits": 141,
+      "total_qubits": 142,
+      "cx_count": 69,
+      "depth_estimate": 72,
+      "x_current_hex": "0x1c0020d25ba4ba4dc7bf01cdb0b9e31e2070",
+      "x_next_hex": "0xcd048774811214006f990774b38fc20ef7e",
+      "hamming_distance": 69
+    }
+  ],
+  "notes": [
+    "Steps 1+ are templates assuming all-zero measurements.",
+    "Real execution: run step 0, get bit, recompute step 1 with actual point, etc.",
+    "Use ipe_p140_batch.py for automated sequential execution on IBM."
+  ]
+}

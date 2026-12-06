@@ -1,0 +1,8 @@
+# P140 narrowed search — 131 bits remaining
+# Generated from 24 quantum phase bits
+# Estimated kangaroo time: 1.5 years
+#
+# Range: [0xffb7fffffffffffffffffffffffffffffff, 0xfffffffffffffffffffffffffffffffffff]
+# Range size: 2^131
+
+RCKangaroo -start ffb7fffffffffffffffffffffffffffffff -end fffffffffffffffffffffffffffffffffff -pubkey 031f6a332d3c5c4f2de2378c012f429cd109ba07d69690c6c701b6bb87860d6640

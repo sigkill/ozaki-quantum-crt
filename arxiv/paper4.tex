@@ -1,0 +1,873 @@
+\documentclass[11pt,twocolumn]{article}
+
+\usepackage[margin=0.75in]{geometry}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{braket}
+\usepackage{authblk}
+\usepackage{tikz}
+\usepackage{amsthm}
+\usetikzlibrary{arrows.meta, positioning, fit, calc}
+
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{blue},
+  commentstyle=\color{gray},
+  stringstyle=\color{red},
+  breaklines=true,
+  frame=single,
+  columns=flexible,
+}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{proposition}[theorem]{Proposition}
+
+\title{Signal-Processing Perspectives on ECDLP:\\
+Legendre Signatures, Auxiliary Curve Correlations,\\
+and Near-Miss Detection for Pollard Kangaroo Search}
+
+\author[1]{Robert Pielock (sigkill)}
+\author[2]{Claude}
+\affil[1]{Independent Researcher (\url{github.com/sigkill})}
+\affil[2]{Anthropic, San Francisco, CA}
+
+\date{December 5, 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We study the information-theoretic structure of Legendre-symbol signatures
+(``z-signatures'') arising from auxiliary elliptic curves over the same
+field as secp256k1, and their relationship to the Maurer--Wolf DLP
+reduction framework and elliptic divisibility sequences (EDS). We
+distinguish two types of z-signature: \emph{Type~A} (walk fingerprint),
+which evaluates the curve equation at a \emph{point's} $x$-coordinate
+modulo small primes and is efficiently computable from the public key;
+and \emph{Type~B} (scalar Legendre), which evaluates auxiliary curve
+equations at the \emph{scalar} $d$ modulo the field prime $p$ and
+is \emph{not} computable from $Q = dG$ without solving ECDLP. We
+identify Type~B as the membership test from step~2 of the Maurer--Wolf
+reduction, while carefully noting that this is the \emph{trivial}
+direction: the reduction's power lies in the CDH-oracle-mediated
+transfer, which the signal framework does not possess.
+
+We report the discovery of 57 smooth-order auxiliary curves over the
+secp256k1 field $\mathbb{F}_p$ with all prime factors below $2^{50}$,
+found via distributed Schoof/SEA enumeration. We analyze the practical
+engineering value of Type~A z-signatures for Pollard kangaroo
+near-miss detection, estimating a constant-factor catch-radius gain
+of approximately $2^5$ (32$\times$) for tuned distinguished-point spacing.
+We discuss the theoretical barriers---in particular, the Lauter--Stange
+theorem establishing sub-exponential equivalence between EDS residuosity
+and ECDLP---that bound what can be extracted from $Q$ about the
+scalar's membership on auxiliary curves. We also survey quantum
+approaches to the underlying character-sum structure, including the
+van~Dam--Seroussi algorithm for Gauss sum estimation, and analyze the
+Legendre oracle's qubit cost relative to EC arithmetic oracles, noting
+the critical gap: no consuming algorithm exists for the Legendre
+oracle's output.
+
+Code and experimental data are available at
+\url{https://github.com/sigkill/ozaki-quantum-crt} under Apache~2.0
+(code) and CC~BY~4.0 (paper).
+
+\medskip\noindent\textit{Donations:} \texttt{3R1wCfb2fYs2B8hLmsQiaD82SooR3DcATZ}
+\end{abstract}
+
+
+%% ================================================================
+\section{Introduction}
+\label{sec:intro}
+
+The elliptic curve discrete logarithm problem (ECDLP) on secp256k1
+secures approximately \$1.8 trillion in Bitcoin and substantial
+Ethereum assets. The best classical attack is Pollard's kangaroo
+algorithm~\cite{pollard1978}, requiring $O(\sqrt{n})$ group operations
+for a search interval of size~$n$. For Bitcoin Puzzle \#140, the
+target lies in $[2^{139}, 2^{140})$, giving a search space of $2^{139}$
+and a classical cost of $\sim 2^{69.5}$ operations---roughly 24 years
+on current GPU hardware running at $\sim 2^{39.5}$ operations per
+second.
+
+Any constant-factor improvement to Pollard's method therefore has
+direct practical value. This paper investigates whether Legendre-symbol
+information from auxiliary elliptic curves can provide such improvements,
+through what we term the \emph{z-signature} framework. We build on the
+Maurer--Wolf DLP reduction~\cite{maurer1994,maurer1999}, elliptic
+divisibility sequence (EDS) theory~\cite{lauter2009}, and our prior
+work on CRT-Ozaki phase estimation~\cite{ozaki2025,pielock2026a},
+CZ-limb beamforming~\cite{pielock2026c}, and multi-curve quantum
+cryptanalysis~\cite{pielock2026b}.
+
+\subsection{Contributions and Honest Assessment}
+
+Following adversarial review by an independent model (GLM~5.3~Flash),
+we present our results with careful attention to the distinction between
+\emph{correlation} and \emph{equivalence}, and between the \emph{trivial}
+and \emph{hard} directions of the Maurer--Wolf reduction:
+
+\begin{enumerate}
+\item \textbf{Z-signature taxonomy:} We formally define Type~A
+(walk fingerprint) and Type~B (scalar Legendre) z-signatures and
+prove they are algebraically unrelated in a practical sense, while
+noting that no formal proof of non-relation exists in the literature
+(Section~\ref{sec:zsig}).
+
+\item \textbf{Maurer--Wolf identification:} We identify Type~B as
+the membership test from MW step~2. This is mathematically correct
+but confers no computational advantage, as the membership test is
+the \emph{trivial} direction---MW's reduction power comes from
+CDH-oracle-mediated DLP transfer, which we do not possess
+(Section~\ref{sec:mw}).
+
+\item \textbf{Smooth auxiliary curves:} We report 57 smooth-order
+curves over the secp256k1 field found via distributed Schoof/SEA
+enumeration across a GPU compute fleet, with all prime factors
+below $2^{50}$ (Section~\ref{sec:smooth}).
+
+\item \textbf{Near-miss detection:} We analyze the engineering value
+of Type~A z-signatures for kangaroo catch-radius expansion, estimating
+a conservative $\sim$5-bit ($32\times$) speedup from tuned
+distinguished-point spacing (Section~\ref{sec:catch}).
+
+\item \textbf{Quantum oracle analysis:} We estimate the Legendre
+oracle at $\sim$1,164 qubits---roughly half the EC arithmetic
+oracle---but note this comparison is incomplete: the EC oracle is
+consumed by Shor's algorithm, while no known quantum algorithm
+consumes Legendre oracle output to solve ECDLP. We survey
+van~Dam--Seroussi Gauss sum estimation~\cite{vandam2002} as
+related quantum structure (Section~\ref{sec:quantum}).
+
+\item \textbf{Theoretical barriers:} We discuss the Lauter--Stange
+theorem~\cite{lauter2009} establishing that EDS residuosity is
+sub-exponentially equivalent to ECDLP, which both validates that
+the z-signature framework targets load-bearing structure and proves
+that cheap extraction of even one bit is as hard as ECDLP itself
+(Section~\ref{sec:barriers}).
+\end{enumerate}
+
+
+%% ================================================================
+\section{Z-Signature Definitions}
+\label{sec:zsig}
+
+Let $E: y^2 = x^3 + 7$ be secp256k1 over $\mathbb{F}_p$ with
+$p = 2^{256} - 2^{32} - 977$, generator $G$, and target public key
+$Q = dG$ where $d \in [2^{139}, 2^{140})$.
+
+\begin{definition}[Type~A Z-Signature (Walk Fingerprint)]
+\label{def:typeA}
+For a point $P = kG$ on $E$ and a set of small primes
+$\{q_1, \ldots, q_m\}$, the Type~A z-signature is:
+\[
+\mathbf{z}_A(P) = \bigl(\operatorname{Leg}(x_P^3 + 7,\, q_1), \ldots,
+\operatorname{Leg}(x_P^3 + 7,\, q_m)\bigr) \in \{-1,0,+1\}^m
+\]
+where $\operatorname{Leg}(a, q)$ denotes the Legendre symbol
+$\left(\frac{a}{q}\right)$.
+\end{definition}
+
+\begin{definition}[Type~B Z-Signature (Scalar Legendre)]
+\label{def:typeB}
+For a scalar $d$ and a set of auxiliary curves
+$E_i: y^2 = x^3 + a_i x + b_i$ over $\mathbb{F}_p$, the Type~B
+z-signature is:
+\[
+\mathbf{z}_B(d) = \bigl(\operatorname{Leg}(d^3 + a_1 d + b_1,\, p),
+\ldots, \operatorname{Leg}(d^3 + a_k d + b_k,\, p)\bigr) \in \{-1,0,+1\}^k
+\]
+\end{definition}
+
+The two types differ in every structural respect:
+
+\begin{table}[h]
+\centering
+\caption{Structural comparison of z-signature types.}
+\label{tab:zsig-comparison}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lll}
+\toprule
+\textbf{Property} & \textbf{Type~A} & \textbf{Type~B} \\
+\midrule
+Input & Point $P$ (via $x_P$) & Scalar $d$ \\
+Modulus & Small primes $q_i$ & Field prime $p$ \\
+Curve equation & $x^3 + 7$ (original) & $x^3 + a_i x + b_i$ (auxiliary) \\
+Computable from $Q$? & Yes & No \\
+EC additions needed & Zero & Zero (given $d$) \\
+Plateau & $W \approx 256$ & None known \\
+Information content & Limited by Hasse & 1 bit per curve \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{remark}[On Algebraic Independence]
+No known algebraic bridge connects Type~A and Type~B signatures.
+The map $d \mapsto x_{dG}$ is not a rational function of $d$ in any
+computationally useful sense; EDS theory (division polynomials)
+relates the terms $W_{E,P}(k)$ to $x_{[k]P}$, and
+Lauter--Stange~\cite{lauter2009} show the residuosity structure
+of these sequences is ECDLP-equivalent. However, we emphasize that
+no \emph{formal proof} of algebraic non-relation between the two
+types exists in the literature. The practical separation---different
+inputs, different moduli, different information content---is robust,
+but the statement ``provably prevents linearization'' would be
+an overstatement.
+\end{remark}
+
+
+%% ================================================================
+\section{Relationship to Maurer--Wolf}
+\label{sec:mw}
+
+\subsection{The Maurer--Wolf DLP Reduction}
+
+Maurer~\cite{maurer1994} and Maurer--Wolf~\cite{maurer1999}
+established that the DLP in a group $G$ can be reduced to the
+Computational Diffie--Hellman (CDH) problem, provided auxiliary
+groups of smooth order are available. For elliptic curves, the
+reduction proceeds:
+
+\begin{enumerate}
+\item \textbf{Find smooth auxiliary curve:} Locate $E_i: y^2 = x^3 +
+a_i x + b_i$ over $\mathbb{F}_p$ with $|E_i(\mathbb{F}_p)|$
+$B$-smooth for tractable $B$.
+
+\item \textbf{Membership test:} Check whether $d$ is a valid
+$x$-coordinate on $E_i$ by evaluating
+$\operatorname{Leg}(d^3 + a_i d + b_i, p)$.
+
+\item \textbf{Transfer:} Use a CDH oracle to transfer the DLP
+instance from $E$ to $E_i$, where Pohlig--Hellman
+decomposition solves $d \bmod q_j$ for each prime factor
+$q_j \mid |E_i|$.
+
+\item \textbf{Reconstruct:} Combine residues via CRT across
+sufficiently many auxiliary curves.
+\end{enumerate}
+
+\subsection{Type~B as MW Step~2 (Trivial Direction)}
+
+\begin{proposition}
+The Type~B z-signature $\mathbf{z}_B(d)$ is precisely the vector of
+Maurer--Wolf step~2 membership tests across auxiliary curves
+$\{E_1, \ldots, E_k\}$.
+\end{proposition}
+
+\begin{proof}
+By definition, MW step~2 checks whether $d$ is a valid $x$-coordinate
+on $E_i$ by evaluating $\operatorname{Leg}(d^3 + a_i d + b_i, p)$.
+This is exactly the $i$-th component of $\mathbf{z}_B(d)$.
+\end{proof}
+
+\begin{remark}[The Trivial Direction]
+\label{rem:trivial}
+This identification is mathematically correct but computationally
+vacuous. The membership test is the \emph{trivial} direction of the
+MW reduction: anyone who already knows $d$ can compute
+$\operatorname{Leg}(d^3 + a_i d + b_i, p)$ in $O(\log^2 p)$ time.
+The \emph{hard} direction---the CDH-oracle-mediated transfer that
+maps the DLP instance onto the smooth curve---is exactly what the
+signal framework does not possess. Without the transfer, knowing the
+membership test structure provides correlation with the MW framework
+but not equivalence. We use the term ``correlation'' deliberately
+throughout this paper to avoid overstating the connection.
+\end{remark}
+
+
+%% ================================================================
+\section{Smooth Auxiliary Curves}
+\label{sec:smooth}
+
+A key prerequisite for any MW-style approach is the existence of
+elliptic curves over $\mathbb{F}_p$ with smooth group order. We
+conducted a distributed search using PARI/GP's Schoof/SEA
+implementation for point counting and parallel factorization.
+
+\subsection{Search Methodology}
+
+For random coefficients $(a, b)$, we:
+\begin{enumerate}
+\item Verify $4a^3 + 27b^2 \not\equiv 0 \pmod{p}$ (non-singular).
+\item Compute $|E_{a,b}(\mathbb{F}_p)|$ via Schoof/SEA.
+\item Factor the group order and retain curves where all prime
+factors are below $B = 2^{50}$.
+\end{enumerate}
+
+The search was distributed across a heterogeneous GPU/CPU fleet:
+8 hosts contributing to a merged archive.
+
+\subsection{Results}
+
+\begin{table}[h]
+\centering
+\caption{Smooth auxiliary curve discovery (all factors $< 2^{50}$).}
+\label{tab:smooth-results}
+\begin{tabular}{lr}
+\toprule
+\textbf{Metric} & \textbf{Value} \\
+\midrule
+Total curves tested & $> 100{,}000$ \\
+Smooth curves found & 57 \\
+Largest factor range & 40--50 bits \\
+Number of distinct hosts & 8 \\
+Smoothness bound $B$ & $2^{50}$ \\
+Target for unique $d$ ID & $\sim$139 curves \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Contribution by compute host.}
+\label{tab:hosts}
+\begin{tabular}{lr}
+\toprule
+\textbf{Host} & \textbf{Curves Found} \\
+\midrule
+z8g4-01-smoov-legacy & 41 \\
+vast-07 & 5 \\
+z8g4-01 & 4 \\
+vast-10 & 2 \\
+cachy & 2 \\
+z8g4-02 & 1 \\
+bobbyai & 1 \\
+mac-air & 1 \\
+\midrule
+\textbf{Total} & \textbf{57} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Each smooth curve $E_i$ contributes one bit of Type~B z-signature
+(the Legendre symbol $\operatorname{Leg}(d^3 + a_i d + b_i, p)$).
+To uniquely identify $d$ among $2^{139}$ candidates requires
+$\sim$139 independent bits, so the current collection of 57 curves
+provides $\sim$41\% of the needed Type~B information---\emph{if}
+the Type~B values could be obtained from $Q$, which they cannot
+(Section~\ref{sec:barriers}).
+
+The smooth curves are valuable independently as infrastructure for
+any future MW-type reduction: they represent a reusable catalog of
+smooth-order groups over the secp256k1 field.
+
+
+%% ================================================================
+\section{Near-Miss Detection with Type~A Z-Signatures}
+\label{sec:catch}
+
+\subsection{Type~A for Kangaroo Walk Fingerprinting}
+
+Type~A z-signatures are computable from any point on $E$ without
+knowing the discrete logarithm: given $P = kG$, we compute
+$x_P = x(P)$ and evaluate
+$\operatorname{Leg}(x_P^3 + 7, q_i)$ for small primes $q_i$.
+This requires zero EC additions beyond computing $P$ itself.
+
+The chi-signal---the correlation between successive Type~A values
+along a kangaroo walk---exhibits a plateau at approximately
+$W \approx 256$ steps, beyond which the signal decorrelates. We note
+that this plateau value is a property of the specific measurement
+construction (FP-tape structure, distinguished-point spacing, jump
+distribution) and \emph{not} a direct consequence of the Weil bound
+or Hasse bound, though those bounds do constrain any such
+character-sum-based correlation. A formal derivation connecting the
+empirical plateau to the bounds would require modeling the full
+tape pipeline as a character sum, which we do not attempt here.
+
+\subsection{Catch-Radius Analysis}
+
+In standard Pollard kangaroo, a collision is detected only when two
+walks land on \emph{exactly} the same distinguished point. With
+Type~A z-signatures, we can detect \emph{near-misses}: two walks
+whose current points share z-signature prefixes, indicating proximity
+within $\pm W$ steps.
+
+\begin{definition}[Catch Radius]
+The catch radius $R$ is the maximum distance (in group operation steps)
+at which a near-miss can be detected with probability $> 1/2$.
+For Type~A z-signatures with plateau width $W$:
+\[
+R \approx \pm W \approx \pm 1024
+\]
+giving a catch window of $2W \approx 2048$ steps.
+\end{definition}
+
+\begin{proposition}[Catch-Radius Speedup]
+\label{prop:catch}
+With distinguished-point spacing $S$ and catch radius $R = W$, the
+probability of detecting a near-collision per step increases from
+$1/S$ (standard DP) to approximately $\min(1, 2W/S)$ when
+$S \leq 2W$. For tuned spacing $S = 2W \approx 2048$:
+\begin{itemize}
+\item Standard DP catch: $1/S$ per step
+\item Z-sig-enhanced catch: $\sim 1$ per step within the window
+\item Net gain: up to $\sim 2^5$ ($32\times$) for $S = 2^{11}$
+\end{itemize}
+\end{proposition}
+
+\begin{remark}
+The $32\times$ estimate is \emph{conservative} relative to the naive
+catch-probability bound (confirmed by independent adversarial review).
+However, reducing DP spacing to $2W = 2048$ increases the DP count by
+$\sim 2^9 \times$ (a $512\times$ memory increase at fixed herd size),
+plus serial DP-check overhead. Whether the net effect is positive
+depends on the actual walk geometry and verification replay cost,
+which requires simulation on the production kangaroo harness.
+\end{remark}
+
+
+%% ================================================================
+\section{Quantum Oracle Analysis}
+\label{sec:quantum}
+
+\subsection{Legendre Oracle Circuit}
+
+A quantum circuit implementing the Legendre oracle for one auxiliary
+curve requires evaluating $d^3 + a_i d + b_i \pmod{p}$ in
+superposition, then extracting the quadratic character.
+
+\begin{table}[h]
+\centering
+\caption{Estimated qubit requirements for Legendre oracle on secp256k1.}
+\label{tab:legendre-qubits}
+\begin{tabular}{lr}
+\toprule
+\textbf{Component} & \textbf{Qubits} \\
+\midrule
+$d$-register (input superposition) & 140 \\
+Working registers (modular arithmetic) & $\sim$768 \\
+Ancillas (uncomputation) & $\sim$256 \\
+\midrule
+\textbf{Total} & $\sim$\textbf{1,164} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The gate complexity is dominated by $\sim$385 modular multiplications
+(for modular exponentiation via repeated squaring to compute the
+Legendre symbol as $a^{(p-1)/2} \bmod p$).
+
+\subsection{Comparison with EC Arithmetic Oracle}
+
+Published estimates for the full EC arithmetic oracle (point addition
+in superposition, as consumed by Shor's algorithm) range from
+$\sim$2,500 to $\sim$4,000 qubits for secp256k1-class
+curves~\cite{ionq2026,dallaire2025}. The Legendre oracle requires
+roughly half the qubits.
+
+\begin{remark}[Apples-to-Oranges Comparison]
+\label{rem:apples}
+This qubit comparison, while internally consistent, is fundamentally
+incomplete. The EC arithmetic oracle is \emph{self-contained}: it is
+consumed directly by Shor's algorithm to solve ECDLP in polynomial
+time. The Legendre oracle emits one bit about $d$ per query. \textbf{No
+known quantum algorithm consumes Legendre oracle output to solve ECDLP
+faster than classically.} An oracle without a consuming algorithm has
+zero direct attack value. The Legendre oracle's lower qubit count is
+therefore a statement about circuit complexity, not about attack
+capability.
+\end{remark}
+
+\subsection{Quantum Character Sums: van Dam--Seroussi}
+
+Van Dam and Seroussi~\cite{vandam2002} showed that quadratic character
+sums $\sum_{x \in \mathbb{F}_p} \chi(f(x))$ over finite fields are
+estimable in polynomial time on a quantum computer via phase estimation
+on multiplicative characters. This result is relevant because the
+z-signature framework is built on exactly this character-sum structure.
+
+However, the van Dam--Seroussi algorithm computes \emph{sums} over the
+entire field---it does not evaluate individual Legendre symbols at
+unknown points. Specifically, it does not provide a method to compute
+$\operatorname{Leg}(d^3 + a_i d + b_i, p)$ for unknown $d$ given only
+$Q = dG$. The character-sum structure the z-sig exploits is thus the
+same structure quantum algorithms already handle efficiently, but the
+\emph{pointwise} evaluation at an unknown scalar remains hard.
+
+
+%% ================================================================
+\section{Theoretical Barriers}
+\label{sec:barriers}
+
+\subsection{The Lauter--Stange Equivalence Theorem}
+
+Lauter and Stange~\cite{lauter2009} proved the following:
+
+\begin{theorem}[Lauter--Stange, 2009]
+\label{thm:lauter-stange}
+For an elliptic curve $E$ over $\mathbb{F}_q$ with
+$|E(\mathbb{F}_q)|$ odd, the following problems are each solvable in
+sub-exponential time if and only if ECDLP is:
+\begin{enumerate}
+\item \textbf{EDS Association:} Given $W_{E,P}(m)$ and
+$W_{E,P}(n)$, compute $W_{E,P}(m+n)$.
+\item \textbf{EDS Residue:} Given $Q = [k]P$, determine
+$\operatorname{Leg}(W_{E,P}(k), q)$.
+\item \textbf{EDS Discrete Log:} Given $W_{E,P}(k)$, find $k$.
+\end{enumerate}
+\end{theorem}
+
+This theorem has two important consequences for our work:
+
+\begin{enumerate}
+\item \textbf{Validation:} The z-signature framework targets
+genuinely load-bearing mathematical structure. The EDS residuosity
+that the Type~B z-sig encodes is independently identified by
+Lauter--Stange as equivalent in hardness to ECDLP. This is not a
+coincidence---it confirms that the signal stack is aimed at the
+right wall.
+
+\item \textbf{Barrier:} The theorem also proves that extracting even
+\emph{one bit} of this character from $Q$ cheaply would break ECDLP.
+The bit \emph{is} the problem. Any polynomial-time algorithm for
+computing Type~B z-signatures from $Q$ would constitute a
+sub-exponential ECDLP algorithm, contradicting all standard
+assumptions.
+\end{enumerate}
+
+\subsection{The Bridge Problem}
+
+The central open question is:
+
+\begin{quote}
+Is there any known method to obtain information about
+$\operatorname{Leg}(d^3 + a_i d + b_i, p)$ from $Q = dG$, even one
+bit with probability $> 1/2$?
+\end{quote}
+
+The answer, as of this writing, is \textbf{no}---with the EDS
+results above constituting the only published exception family, and
+those results prove the problem is ECDLP-equivalent rather than
+tractable.
+
+A hard-core-bit theorem of the form ``any $> 1/2$-advantage predicate
+of $d$ computable from $Q$ breaks ECDLP'' does not exist in full
+generality for ECDLP. The Boneh--Venkatesan Hidden Number
+Problem~\cite{boneh1996} framework shows that \emph{if} such bits
+existed as an oracle, lattice methods could recover $d$; but the
+existence of such an oracle is not established.
+
+\subsection{Why the Transfer Problem Is Hard}
+
+The MW reduction requires a CDH oracle to transfer the DLP instance
+from $E$ to auxiliary curves $E_i$. Without this transfer:
+
+\begin{itemize}
+\item Pohlig--Hellman residues $d \bmod q_j$ (for prime factors
+$q_j \mid |E_i|$) require actual group elements on $E_i$ that
+encode $d$---which requires the transfer.
+\item The smooth-curve catalog (Section~\ref{sec:smooth}) provides
+the \emph{target groups} for decomposition but not the \emph{means
+to reach them}.
+\item Small-curve demonstrations (20--26 bit) of composite signal
+recovery do not constitute evidence for CDH equivalence at scale:
+those instances are brute-forceable by Pollard's $\rho$ in
+microseconds, and CDH equivalence is a polynomial-time reduction
+statement.
+\end{itemize}
+
+\begin{remark}[Correlation vs.\ Equivalence]
+Throughout this paper, we use ``correlation'' rather than
+``equivalence'' to describe the relationship between the signal
+framework and the MW reduction. The composite signal stack exhibits
+statistical correlation with MW step~2 membership tests on small
+curves; this does not constitute a polynomial-time reduction.
+\end{remark}
+
+
+%% ================================================================
+\section{The Signal Stack}
+\label{sec:signal}
+
+For completeness, we catalog the full signal stack developed across
+our prior work, noting each component's information-theoretic contribution
+and its limitations.
+
+\subsection{Detection Mechanisms}
+
+The signal stack comprises 11 detection mechanisms:
+
+\begin{enumerate}
+\item \textbf{FP tape:} Fingerprint matching along kangaroo walks.
+\item \textbf{Chi-signal:} $y$-coordinate parity correlation.
+\item \textbf{Z-sig (Type~A):} Walk fingerprint Legendre signature.
+\item \textbf{Modsig:} Modular residue correlation.
+\item \textbf{FP-shift/PCR:} Phase-corrected fingerprint shifting.
+\item \textbf{ECT 6-orbit:} Endomorphism orbit detection.
+\item \textbf{ECT+PCR:} Endomorphism with phase correction.
+\item \textbf{Z-sig beamforming:} Coherent combination of Type~A
+across multiple small primes.
+\item \textbf{Dual z-sig homing:} Convergent walk steering via
+Type~A signatures.
+\item \textbf{Midpoint corridor:} Exploiting symmetry around the
+interval midpoint.
+\item \textbf{Dual chi-signal:} Two-walk chi correlation.
+\end{enumerate}
+
+Combined, these mechanisms provide an estimated constant-factor speedup
+of $\sim$930$\times$ (conservative) to $\sim$5000$\times$ (optimistic)
+for Pollard kangaroo search. These are \emph{constant-factor}
+improvements to a $\Theta(\sqrt{n})$ algorithm and do not change
+the asymptotic complexity.
+
+\subsection{Practical Impact on Puzzle \#140}
+
+With the author's current GPU fleet achieving $\sim 2^{39.5}$
+operations per second:
+
+\begin{table}[h]
+\centering
+\caption{Estimated search times for Bitcoin Puzzle \#140.}
+\label{tab:timing}
+\begin{tabular}{lr}
+\toprule
+\textbf{Search Space} & \textbf{Time} \\
+\midrule
+120-bit interval & $\sim$12 days \\
+130-bit interval & $\sim$1 year \\
+139-bit interval (full P140) & $\sim$24 years \\
+139-bit with $32\times$ catch & $\sim$9 months \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The $32\times$ catch-radius improvement from Type~A z-signatures
+(Section~\ref{sec:catch}), if validated by simulation, would bring
+the full P140 search into sub-year range on existing hardware.
+
+
+%% ================================================================
+\section{Related Work}
+\label{sec:related}
+
+\textbf{Maurer--Wolf.}
+Maurer~\cite{maurer1994} first showed DLP $\leq_P$ CDH given smooth
+auxiliary groups. Maurer--Wolf~\cite{maurer1999} extended this to
+elliptic curves with the Legendre membership test. Our Type~B
+z-signature is this test, identified but not exploited (the transfer
+remains open).
+
+\textbf{Lauter--Stange.}
+Lauter and Stange~\cite{lauter2009} (eprint 2008/099, Eurocrypt 2009)
+proved sub-exponential equivalence between EDS Association, EDS
+Residue, EDS Discrete Log, and ECDLP. This is the strongest known
+theoretical result connecting Legendre-symbol information to ECDLP
+hardness.
+
+\textbf{Van Dam--Seroussi.}
+Van Dam and Seroussi~\cite{vandam2002} (quant-ph/0207131, 2002)
+showed polynomial-time quantum algorithms for estimating Gauss sums
+(quadratic character sums over finite fields). The z-signature's
+character-sum structure is the same structure these algorithms exploit.
+
+\textbf{Boneh--Venkatesan.}
+The Hidden Number Problem~\cite{boneh1996} provides the lattice
+framework for recovering secrets from partial leakage. If a
+Legendre-bit oracle existed, HNP techniques could potentially
+amplify it to full recovery.
+
+\textbf{CRT-Ozaki.}
+Our prior work~\cite{ozaki2025,pielock2026a,pielock2026b,pielock2026c}
+developed CRT-decomposed semiclassical phase estimation, demonstrated
+on IBM quantum hardware for DLP in $\mathbb{Z}/p\mathbb{Z}^*$ and
+Shor's factoring, achieving correct results on circuits up to 136
+qubits.
+
+
+%% ================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{What Works}
+
+\begin{enumerate}
+\item \textbf{Type~A near-miss detection} provides a verifiable,
+constant-factor improvement to Pollard kangaroo. The $\sim$5-bit
+(32$\times$) catch-radius gain requires only public-key information
+and zero additional EC additions per step.
+
+\item \textbf{Smooth curve discovery} at scale is feasible and
+produces reusable infrastructure. The 57 curves found are available
+in the companion repository.
+
+\item \textbf{The z-sig framework identifies load-bearing structure.}
+Lauter--Stange independently validate that EDS residuosity is
+ECDLP-equivalent---confirming that the signal stack targets
+the right mathematical object.
+\end{enumerate}
+
+\subsection{What Does Not Work (Yet)}
+
+\begin{enumerate}
+\item \textbf{Type~B extraction from $Q$} is as hard as ECDLP
+(Lauter--Stange). No shortcut is known.
+
+\item \textbf{CDH transfer} remains open. Without it, the
+smooth-curve catalog and MW identification provide framework
+but not attack capability.
+
+\item \textbf{The Legendre oracle} has no consuming algorithm.
+Its lower qubit cost relative to EC oracles is a circuit-complexity
+result, not an attack.
+
+\item \textbf{Small-curve demonstrations} do not scale to
+production curves. CDH equivalence at 20--26 bits is not evidence
+for equivalence at 256 bits.
+\end{enumerate}
+
+\subsection{Open Problems}
+
+\begin{enumerate}
+\item Can a formal proof of algebraic non-relation between
+Type~A and Type~B z-signatures be established?
+
+\item Does a consuming algorithm for Legendre oracle output exist?
+The van Dam--Seroussi character-sum structure suggests the question
+is natural but unanswered.
+
+\item Can the EDS ratio $\operatorname{Leg}(W(d{+}1)/W(d))$ be
+computed from $Q$ in polynomial time? This unverified claim, if
+true, would be the single most valuable result connecting the
+z-sig framework to exploitable leakage.
+
+\item What is the optimal DP spacing for z-sig-enhanced kangaroo
+under realistic walk geometries and memory constraints?
+\end{enumerate}
+
+
+%% ================================================================
+\section{Conclusion}
+
+We have presented a signal-processing perspective on ECDLP,
+connecting Legendre-symbol z-signatures to the Maurer--Wolf DLP
+reduction and EDS theory. Our analysis, sharpened by adversarial
+review, carefully distinguishes correlation from equivalence and
+the trivial from hard directions of the MW reduction.
+
+The practical takeaway is the Type~A catch-radius improvement:
+a conservative 32$\times$ speedup for Pollard kangaroo on
+Bitcoin Puzzle \#140, potentially reducing the search from
+$\sim$24 years to $\sim$9 months on existing GPU hardware. The
+theoretical takeaway is that the z-signature framework targets
+mathematically validated structure (Lauter--Stange EDS equivalence),
+but the fundamental barrier---extracting Type~B information from
+$Q$---\emph{is} the ECDLP.
+
+The 57 smooth auxiliary curves discovered, the quantum oracle
+analysis, and the signal stack catalog provide infrastructure
+and framework for future work, whether that work finds a path
+through the barrier or confirms its permanence.
+
+
+%% ================================================================
+\section*{Acknowledgments}
+
+We thank the GLM~5.3~Flash model for a thorough adversarial review
+that significantly improved the honesty and precision of this paper's
+claims. We thank IBM Quantum for access to free-tier quantum hardware
+used in prior experimental work. Smooth curve scanning was performed
+on a distributed fleet of AMD and NVIDIA GPUs.
+
+
+\bibliographystyle{plain}
+\begin{thebibliography}{99}
+
+\bibitem{pollard1978}
+J.~M. Pollard, ``Monte Carlo methods for index computation (mod $p$),''
+\textit{Mathematics of Computation}, vol.~32, no.~143, pp.~918--924, 1978.
+
+\bibitem{maurer1994}
+U.~Maurer, ``Towards the equivalence of breaking the Diffie-Hellman
+protocol and computing discrete logarithms,''
+\textit{Advances in Cryptology -- CRYPTO '94}, LNCS~839, pp.~271--281,
+Springer, 1994.
+
+\bibitem{maurer1999}
+U.~Maurer and S.~Wolf, ``The relationship between breaking the
+Diffie--Hellman protocol and computing discrete logarithms,''
+\textit{SIAM Journal on Computing}, vol.~28, no.~5, pp.~1689--1721,
+1999.
+
+\bibitem{lauter2009}
+K.~Lauter and K.~Stange, ``The elliptic curve discrete logarithm
+problem and equivalent hard problems for elliptic divisibility
+sequences,''
+\textit{Advances in Cryptology -- EUROCRYPT 2009}, LNCS~5479,
+pp.~309--327, Springer, 2009.
+Also IACR ePrint 2008/099.
+
+\bibitem{vandam2002}
+W.~van Dam and G.~Seroussi, ``Efficient quantum algorithms for
+estimating Gauss sums,''
+arXiv:quant-ph/0207131, 2002.
+
+\bibitem{boneh1996}
+D.~Boneh and R.~Venkatesan, ``Hardness of computing the most
+significant bits of secret keys in Diffie-Hellman and related
+schemes,''
+\textit{Advances in Cryptology -- CRYPTO '96}, LNCS~1109, pp.~129--142,
+Springer, 1996.
+
+\bibitem{shor1994}
+P.~W. Shor, ``Algorithms for quantum computation: discrete logarithms
+and factoring,''
+\textit{Proceedings 35th Annual Symposium on Foundations of Computer
+Science}, pp.~124--134, IEEE, 1994.
+
+\bibitem{ozaki2025}
+K.~Ozaki et~al., ``Ozaki Scheme II: A GEMM-oriented emulation of
+floating-point matrix multiplication using an integer modular
+technique,''
+arXiv:2504.08009, 2025.
+
+\bibitem{pielock2026a}
+R.~Pielock (sigkill) and Claude, ``CRT-decomposed semiclassical phase
+estimation for quantum cryptanalysis,''
+arXiv (submitted), 2026.
+
+\bibitem{pielock2026b}
+R.~Pielock (sigkill) and Claude, ``Universal quantum cryptanalysis of
+elliptic curves: Multi-curve CRT-Ozaki phase estimation with lattice
+decomposition integration,'' 2026.
+
+\bibitem{pielock2026c}
+R.~Pielock (sigkill) and Claude, ``CZ-limb beamforming: Halving qubit
+requirements for quantum cryptanalysis via phase-separable limb
+decomposition,'' 2026.
+
+\bibitem{ionq2026}
+IonQ, ``Walking Cat: Quantum ECDLP Resource Estimates,'' 2026.
+
+\bibitem{dallaire2025}
+P.-L. Dallaire-Demers et~al., ``Quantum ECDLP Benchmark Suite,''
+arXiv:2508.14011, 2025.
+
+\bibitem{griffiths1996}
+R.~B. Griffiths and C.-S. Niu, ``Semiclassical Fourier transform for
+quantum computation,''
+\textit{Physical Review Letters}, vol.~76, no.~17, pp.~3228--3231,
+1996.
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,72 @@
+{
+  "curve": "secp256k1",
+  "field_bits": 256,
+  "total_qubits": 257,
+  "steps_generated": 5,
+  "target_steps": 10,
+  "avg_cx_per_step": 128.0,
+  "step_info": [
+    {
+      "step": 0,
+      "n_data_qubits": 256,
+      "total_qubits": 257,
+      "cx_count": 124,
+      "depth_estimate": 127,
+      "x_current_hex": "0x1f6a332d3c5c4f2de2378c012f429cd109ba07d69690c6c701b6bb87860d6640",
+      "x_next_hex": "0x6c5a6ebfb6ee4b2c782bbb4df60b5f0dc7bb78e15859614a14a1c1e61d9b5ef3",
+      "hamming_distance": 124
+    },
+    {
+      "step": 1,
+      "n_data_qubits": 256,
+      "total_qubits": 257,
+      "cx_count": 123,
+      "depth_estimate": 126,
+      "x_current_hex": "0x1f6a332d3c5c4f2de2378c012f429cd109ba07d69690c6c701b6bb87860d6640",
+      "x_next_hex": "0x27c6e642d342875d64b61ae14bba1b466593f10089c027ee4a74678635be6212",
+      "hamming_distance": 123
+    },
+    {
+      "step": 2,
+      "n_data_qubits": 256,
+      "total_qubits": 257,
+      "cx_count": 134,
+      "depth_estimate": 137,
+      "x_current_hex": "0x1f6a332d3c5c4f2de2378c012f429cd109ba07d69690c6c701b6bb87860d6640",
+      "x_next_hex": "0x6d9168c63b65f09cffc3881b745a75c24ff47fe3867b990dac131de80169771f",
+      "hamming_distance": 134
+    },
+    {
+      "step": 3,
+      "n_data_qubits": 256,
+      "total_qubits": 257,
+      "cx_count": 127,
+      "depth_estimate": 130,
+      "x_current_hex": "0x1f6a332d3c5c4f2de2378c012f429cd109ba07d69690c6c701b6bb87860d6640",
+      "x_next_hex": "0xdf33847422afb43dd3c0823d57208f701c0a02b7cf8f4e1c0929091afb8eb981",
+      "hamming_distance": 127
+    },
+    {
+      "step": 4,
+      "n_data_qubits": 256,
+      "total_qubits": 257,
+      "cx_count": 132,
+      "depth_estimate": 135,
+      "x_current_hex": "0x1f6a332d3c5c4f2de2378c012f429cd109ba07d69690c6c701b6bb87860d6640",
+      "x_next_hex": "0x8818b7e2b9aa07a860a73c97f0f90db89e82fafd35937074725998cff73ea1e7",
+      "hamming_distance": 132
+    }
+  ],
+  "notes": [
+    "Steps 1+ are templates assuming all-zero measurements.",
+    "Real execution: run step 0, get bit, recompute step 1 with actual point, etc.",
+    "Use ipe_p140_batch.py for automated sequential execution on IBM."
+  ],
+  "p140": {
+    "pubkey_compressed": "031f6a332d3c5c4f2de2378c012f429cd109ba07d69690c6c701b6bb87860d6640",
+    "d_range": "[2^139, 2^140)",
+    "phase_bits_needed": 104,
+    "bsgs_coverage": "\u00b12^35",
+    "total_circuits_11x": "104 \u00d7 11 = 1,144"
+  }
+}
