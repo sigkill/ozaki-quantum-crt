@@ -16,12 +16,12 @@ The **OhShi Oracle** achieves **88% correct private key recovery** on IBM Quantu
 
 ## Papers
 
-| # | File | Title | Key Contribution |
+| # | File | Full Title | Key Contribution |
 |---|---|---|---|
-| 1 | [`papers/paper1_crt_ozaki_phase_estimation.pdf`](papers/paper1_crt_ozaki_phase_estimation.pdf) | CRT-Decomposed Semiclassical Phase Estimation | CRT noise decomposition, 6 IBM experiments, **136-qubit ECDLP record** |
-| 2 | [`papers/paper2_multi_curve_universal.pdf`](papers/paper2_multi_curve_universal.pdf) | Universal Quantum Cryptanalysis of Elliptic Curves | Multi-curve universality (secp256k1, P-256, Curve25519, BN254), lattice integration |
-| 3 | [`papers/paper3_cz_limb_beamforming.pdf`](papers/paper3_cz_limb_beamforming.pdf) | CZ-Limb Beamforming: Halving Qubit Requirements | CZ phase-separability, 257->129 qubits. **See [ERRATA.md](ERRATA.md)** |
-| 4 | [`papers/paper4_comprehensive_methods.pdf`](papers/paper4_comprehensive_methods.pdf) | Practical Quantum Oracle Constructions (14 contributions) | **OhShi Oracle**, honest Grover DLP (88% IBM), RNS engine (809x), Tate isogeny wall |
+| 1 | [`papers/paper1_crt_ozaki_phase_estimation.pdf`](papers/paper1_crt_ozaki_phase_estimation.pdf) | CRT-Decomposed Semiclassical Phase Estimation: A Hardware-Validated Architecture for Quantum Eigenvalue Extraction and Its Implications for 256-bit Elliptic Curve Cryptography | CRT noise decomposition, 6 IBM experiments, **136-qubit ECDLP record** |
+| 2 | [`papers/paper2_multi_curve_universal.pdf`](papers/paper2_multi_curve_universal.pdf) | Universal Quantum Cryptanalysis of Elliptic Curves: Multi-Curve CRT-Ozaki Phase Estimation with Lattice Decomposition Integration | Multi-curve universality (secp256k1, P-256, Curve25519, BN254), lattice integration |
+| 3 | [`papers/paper3_cz_limb_beamforming.pdf`](papers/paper3_cz_limb_beamforming.pdf) | CZ-Limb Beamforming: Halving Qubit Requirements for Quantum Cryptanalysis via Phase-Separable Limb Decomposition and Its Implications for Quantized Neural Architectures | CZ phase-separability, 257->129 qubits. **See [ERRATA.md](ERRATA.md): oracle is classically computable** |
+| 4 | [`papers/paper4_comprehensive_methods.pdf`](papers/paper4_comprehensive_methods.pdf) | Practical Quantum Oracle Constructions for Elliptic Curve Discrete Logarithm: Hardware Demonstrations on IBM Quantum with Novel Signal-Theoretic and CRT-Ozaki Methods | **OhShi Oracle**, honest Grover DLP (88% IBM), RNS engine (809x), Tate isogeny wall, 14 contributions |
 
 Paper 4 is the comprehensive, current paper incorporating and superseding results from Papers 1-3. LaTeX source: [`papers/paper4_comprehensive_methods.tex`](papers/paper4_comprehensive_methods.tex)
 
@@ -128,12 +128,29 @@ numpy
 }
 ```
 
+## Origins and Attribution
+
+### FP Tape, FP-Shift, and Parity Chain Residue
+
+The fingerprint tape (FP tape) and FP-shift/Parity Chain Residue (PCR) techniques — central to the classical signal infrastructure in this research — originated from studying the source code of **[keyhunt](https://github.com/albertobsd/keyhunt)** by **albertobsd**. While examining keyhunt's BSGS and brute-force internals, we identified that the sequential y-parity bits at stride-64 intervals constitute a unique fingerprint for each scalar, and that De Bruijn bit-shifting over precomputed parity tapes enables zero-EC-cost offset detection. These observations became the FP-BSGS infrastructure (128GB precomputed tape from the public key) and the parity tape uniqueness theorem (Paper 4, Section 10), and were subsequently integrated into the quantum oracle pipeline as the Type B z-sig marking function.
+
+### Classical Kangaroo Search
+
+Our GPU fleet runs **[RCKangaroo](https://github.com/RetiredC/RCKangaroo)** by **RetiredCoder (RC)** — the state-of-the-art GPU Pollard kangaroo solver for ECDLP on secp256k1 (GPLv3). RetiredCoder solved puzzles #120, #125, #130, and #135 using this software. We have been running RCKangaroo continuously against Puzzle #140 and have been consistently close — the quantum research program in this repository was motivated in part by the recognition that classical kangaroo search alone, even at GPU fleet scale, faces a ~24-year expected runtime for the full 139-bit search interval. The quantum pipeline is designed to reduce that interval via CRT bit extraction, with the classical kangaroo fleet handling the final sweep.
+
+### Smooth Curve Scanning
+
+The smooth auxiliary curve catalog (146 curves over secp256k1's F_p as of December 2026) was produced by scanning on a mix of local GPU machines and [Vast.ai](https://vast.ai) instances, using Schoof/SEA-based order computation. The scanning infrastructure runs on a Xeon Phi (60-72 cores) for CPU-bound workloads and the GPU fleet for parallelized point counting.
+
+---
+
 ## Acknowledgments
 
-- **albertobsd** (GitHub) — keyhunt ECDLP search implementation
-- **homelessphd** (GitHub) — inspiration and early discussions
-- **IBM Quantum** — hardware access through the IBM Quantum Network
-- **Anthropic** — Claude, co-author on all papers
+- **[albertobsd](https://github.com/albertobsd)** — [keyhunt](https://github.com/albertobsd/keyhunt) ECDLP search tool. Source code study led to the FP tape, FP-shift, and parity chain residue techniques that form the classical signal infrastructure of this work.
+- **[RetiredCoder (RC)](https://github.com/RetiredC)** — [RCKangaroo](https://github.com/RetiredC/RCKangaroo) GPU Pollard kangaroo solver. SOTA classical ECDLP solver used for our Puzzle #140 GPU fleet search. Solver of puzzles #120, #125, #130, #135.
+- **[homelessphd](https://github.com/homelessphd)** — Inspiration and early discussions that shaped the signal-stack exploration.
+- **IBM Quantum** — Hardware access through the IBM Quantum Network (ibm_marrakesh, ibm_fez, ibm_kingston).
+- **Anthropic** — Claude, co-author on all papers.
 
 ## License
 

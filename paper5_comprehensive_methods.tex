@@ -1626,13 +1626,26 @@ attack on production curves.
 \section*{Acknowledgments}
 
 The authors thank \texttt{albertobsd} (GitHub) for
-\texttt{keyhunt}, whose efficient ECDLP search implementation
-informed the classical-side architecture of the hybrid pipeline,
-and \texttt{homelessphd} (GitHub) for inspiration and
+\texttt{keyhunt}~\cite{keyhunt}, whose source code study led to the
+FP~tape, FP-shift, and parity chain residue techniques that form the
+classical signal infrastructure of this work (Sections~\ref{sec:fpshift},
+\ref{sec:paritytape}).
+We thank \texttt{RetiredCoder} (GitHub) for
+\texttt{RCKangaroo}~\cite{rckangaroo}, the state-of-the-art GPU
+Pollard kangaroo ECDLP solver used for our Puzzle~\#140 classical
+search fleet, and whose results on puzzles \#120, \#125, \#130, and
+\#135 established the competitive baseline that motivated this
+quantum research program.
+We thank \texttt{homelessphd} (GitHub) for inspiration and
 early discussions that shaped the signal-stack exploration.
 Hardware experiments were conducted on IBM Quantum systems
-through the IBM Quantum Network; we gratefully acknowledge
-IBM's provision of quantum computing resources.
+(ibm\_marrakesh, ibm\_fez, ibm\_kingston) through the IBM Quantum
+Network; we gratefully acknowledge IBM's provision of quantum
+computing resources.
+
+\medskip
+\noindent\textit{Bitcoin donations supporting this research:}
+\texttt{3R1wCfb2fYs2B8hLmsQiaD82SooR3DcATZ}
 
 % ══════════════════════════════════════════════════════════════════
 \bibliographystyle{alpha}
@@ -1706,6 +1719,30 @@ I.~Semaev,
 ``Summation polynomials and the discrete logarithm problem on
 elliptic curves,''
 Cryptology ePrint Archive, Report 2004/031, 2004.
+
+\bibitem{keyhunt}
+\texttt{albertobsd},
+``keyhunt --- hunt for Bitcoin private keys,''
+GitHub repository, \url{https://github.com/albertobsd/keyhunt}.
+
+\bibitem{rckangaroo}
+\texttt{RetiredCoder},
+``RCKangaroo --- GPU implementation of SOTA Kangaroo method for ECDLP,''
+GitHub repository, \url{https://github.com/RetiredC/RCKangaroo}, GPLv3.
+Solved Bitcoin puzzles \#120, \#125, \#130, \#135.
+
+\bibitem{chevignard2026}
+C.~Chevignard, P.-A.~Fouque, and A.~Schrottenloher,
+``Reducing the number of qubits in quantum discrete logarithms on
+elliptic curves,''
+\emph{EUROCRYPT 2026}, LNCS 16541, 2026.
+IACR ePrint 2026/280.
+
+\bibitem{may2023}
+A.~May and C.~R.~T.~Schneider,
+``Dlog is practically as hard (or easy) as DH --- solving dlogs via
+DH oracles on EC standards,''
+\emph{TCHES}, 2023(4):146--166, 2023.
 
 \end{thebibliography}
 
