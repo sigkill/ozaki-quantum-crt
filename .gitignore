@@ -8,3 +8,19 @@ arxiv/*.bbl
 arxiv/*.blg
 arxiv/*.log
 arxiv/*.out
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.bbl
+*.blg
+
+# Private — do NOT commit
+ibm_research_contact_letter.*
+ibm_quantum_ru_request.*
+outreach_*.md
+p140_beamformer/ALL_smooth_curves.json
+p140_beamformer/smooth_curve_data.json
+p140_beamformer/p140_composite_results.json

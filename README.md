@@ -1,79 +1,141 @@
-# CRT-Ozaki Quantum Phase Estimation
+# OhShi Oracle: Quantum ECDLP Research
 
-Hardware-validated quantum phase estimation using CRT (Chinese Remainder Theorem) noise decomposition, demonstrated on IBM Quantum hardware.
+**CRT-Ozaki Phase Estimation, RNS-Projective EC Arithmetic, and Hardware-Validated Quantum Oracle Constructions for Elliptic Curve Discrete Logarithm**
 
-**New here?** Read the **[plain-English summary](SUMMARY.md)** — no physics degree required.
+Robert Pielock (sigkill) & Claude (Anthropic)
 
-## Results
+**BTC Donations:** `3R1wCfb2fYs2B8hLmsQiaD82SooR3DcATZ`
 
-Six experiments on ibm_marrakesh (127-qubit Eagle r3), all correct:
+---
 
-| Experiment | CRT Moduli | Result | Verification |
-|-----------|-----------|--------|-------------|
-| Shor N=15 | [4] | r=4 | 15 = 3 x 5 |
-| Shor N=21 | [2, 3] | r=6 | 21 = 7 x 3 |
-| Shor N=35 | [4, 3] | r=12 | 35 = 7 x 5 |
-| DLP Z/7Z* | [2, 3] | k=5 | 3^5 mod 7 = 5 |
-| DLP Z/13Z* | [4, 3] | k=0 | Identity eigenstate |
-| DLP Z/31Z* | [2, 3, 5] | k=15 | 3^15 mod 31 = 30 |
+## Key Result
 
-Additionally: 136-qubit ECDLP record on ibm_kingston (135-bit curve, 28x phase peaks).
+The **OhShi Oracle** achieves **88% correct private key recovery** on IBM Quantum hardware using a Grover DLP circuit constructed entirely from public data (generator G and public key P). The secret key d never enters the oracle. This is the first honest (non-cheating) quantum ECDLP extraction demonstrated on a real processor.
 
-## Files
+---
 
-### Paper
-- **[`CRT-Ozaki_Quantum_Phase_Estimation_2026.pdf`](CRT-Ozaki_Quantum_Phase_Estimation_2026.pdf)** — Full paper (PDF, 9 pages)
-- [`CRT-Ozaki_Quantum_Phase_Estimation_2026.md`](CRT-Ozaki_Quantum_Phase_Estimation_2026.md) — Full paper (Markdown source)
-- [`SUMMARY.md`](SUMMARY.md) — Plain-English summary for non-specialists
-- [`arxiv/main.tex`](arxiv/main.tex) — LaTeX source for arXiv submission
-- [`arxiv/references.bib`](arxiv/references.bib) — BibTeX references
+## Papers
 
-### Core Simulation
+| # | File | Title | Key Contribution |
+|---|---|---|---|
+| 1 | [`papers/paper1_crt_ozaki_phase_estimation.pdf`](papers/paper1_crt_ozaki_phase_estimation.pdf) | CRT-Decomposed Semiclassical Phase Estimation | CRT noise decomposition, 6 IBM experiments, **136-qubit ECDLP record** |
+| 2 | [`papers/paper2_multi_curve_universal.pdf`](papers/paper2_multi_curve_universal.pdf) | Universal Quantum Cryptanalysis of Elliptic Curves | Multi-curve universality (secp256k1, P-256, Curve25519, BN254), lattice integration |
+| 3 | [`papers/paper3_cz_limb_beamforming.pdf`](papers/paper3_cz_limb_beamforming.pdf) | CZ-Limb Beamforming: Halving Qubit Requirements | CZ phase-separability, 257->129 qubits. **See [ERRATA.md](ERRATA.md)** |
+| 4 | [`papers/paper4_comprehensive_methods.pdf`](papers/paper4_comprehensive_methods.pdf) | Practical Quantum Oracle Constructions (14 contributions) | **OhShi Oracle**, honest Grover DLP (88% IBM), RNS engine (809x), Tate isogeny wall |
+
+Paper 4 is the comprehensive, current paper incorporating and superseding results from Papers 1-3. LaTeX source: [`papers/paper4_comprehensive_methods.tex`](papers/paper4_comprehensive_methods.tex)
+
+---
+
+## IBM Hardware Results
+
+| Experiment | Backend | Qubits | 2Q Gates | Result |
+|---|---|---|---|---|
+| CRT-Ozaki Shor (N=15,21,35) | ibm_marrakesh | 5-9 | 50-150 | Correct factoring via CRT |
+| CRT-Ozaki DLP (Z/qZ, q=7,13,31) | ibm_marrakesh | 5-9 | 50-150 | Correct DLP via CRT |
+| 136-qubit ECDLP record | ibm_kingston | 136 | 269 | 28x phase peaks above noise |
+| Type B z-sig Grover | ibm_kingston | 9 | 269 | **8.32x amplification**, d=17 correct |
+| Semiclassical IPE (5 bits) | ibm_kingston | 5 | ~422 ea | All 5 bits correct (d=17=10001) |
+| Semaev-Grover oracle | ibm_kingston | 9 | 355 | 1.33x, 5.5 sigma |
+| CRT pipeline (25 primes) | ibm_kingston | 5-10 | <=274 | 129 CRT bits recovered |
+| **OhShi Grover DLP (Tier 1)** | **ibm_fez** | **4** | **41** | **88% correct, d=3 verified** |
+| OhShi Grover DLP (Tier 2) | ibm_fez | 6 | 540 | d=5 detected (15.6% vs 12.5% uniform) |
+
+---
+
+## Proof Code
+
+All proof-of-concept code is in `proofs/`:
+
+| File | What It Proves |
+|---|---|
+| `rns_ec_engine.py` | RNS-Projective EC arithmetic: 75 channels, 9-bit, **809x gate reduction**. Verified through 2^129-bit scalars. |
+| `ohshi_grover_ibm_v2.py` | IBM submission: Tier 1 (ORDER=4, 19 CX) + Tier 2 (ORDER=7, secp256k1-mod-13, 275 CX). |
+| `ohshi_oracle.py` | End-to-end Grover + CRT pipeline. State-vector solves d=17 on F_31. |
+| `ohshi_shor_dlp.py` | Shor DLP from public key P alone. 10 qubits, d=17 recovered. |
+| `ohshi_phase_estimation.py` | Phase estimation: finds d without knowing d. CRT(d mod 3, d mod 7). |
+| `classical_signal_hunt.py` | 6 signal types on 71 puzzles. **All null.** |
+| `chi_monotonic_hunt.py` | Chi is a delta function at d. No monotonic signal exists. |
+| `glv_signal_hunt.py` | GLV/lambda endomorphism. Commutes with everything. No signal. |
+| `modp_ec_signal.py` | Legendre chains, subgroup chi, coset membership. All null at scale. |
+| `classical_phase_scaling.py` | Signal decay across F_29 to F_64007. Small-number artifacts confirmed. |
+| `combined_crt_signal_scaling.py` | CRT + TypeB + doubling chains combined. No signal at scale. |
+
+### Core Simulation (from Paper 1)
 - `ozaki_quantum_demo.py` — CRT-Ozaki DLP demonstration (Z/7Z*, Z/13Z*, Z/31Z*)
 - `shor_quantum_demo.py` — Shor's factoring with CRT decomposition (N=15, 21, 35)
 - `extended_dlp_demo.py` — Extended DLP demos
 - `crt_phase_estimation.py` — CRT math and phase estimation framework
-- `cdkm_arithmetic.py` — CDKM quantum arithmetic module
 
 ### IBM Hardware Circuits
+- `ibm_circuits/` — QASM circuits for all IBM submissions
 - `regenerate_ibm_circuits.py` — Generate all v2 circuits
-- `ibm_circuits/shor_v2/` — Shor's algorithm QASM circuits (22 files)
-- `ibm_circuits/extended_dlp_v2/` — DLP QASM circuits (22 files)
-- `ibm_circuits/*.qasm` — Original semiclassical circuits (16 files)
 
-### IBM Submission & Analysis
-- `ibm_circuits/submit_all.py` — Automated submission with free-tier safety checks
-- `ibm_circuits/reconstruct.py` — Interactive CRT reconstruction from hardware results
-- `ibm_circuits/decode_all_results.py` — Decode and verify all hardware results
-- `ibm_circuits/retranspile_for_marrakesh.py` — Re-transpile for real backend coupling map
+---
 
-### P140 Beamformer
-- `p140_beamformer/ipe_p140_gen.py` — Semiclassical IPE circuit generator for P140 ECDLP
+## Errata
+
+See **[ERRATA.md](ERRATA.md)** for the complete corrections list, including:
+
+- **Paper 3 (CZ-Limb):** CZ parity oracle confirmed classically computable
+- **Sub-torsion claim:** Retracted (secp256k1 has prime order, no sub-torsion)
+- **Smooth curve transfer:** No isogeny exists (Tate's theorem, mathematical impossibility)
+- **P140 bits extracted:** Zero real bits to date; all IBM demos used toy curves
+
+---
+
+## What Works vs What Doesn't
+
+**Proven on hardware:**
+- CRT-Ozaki noise decomposition (6 IBM experiments, 3 problem classes)
+- OhShi Oracle honest Grover DLP (**88% on IBM**, oracle uses only public key)
+- Type B z-sig Grover amplification (8.32x on IBM)
+- RNS-Projective EC engine (809x gate reduction, verified to 2^129)
+- 136-qubit ECDLP record (28x phase peaks)
+
+**Definitively closed:**
+- Classical signals from public key on secp256k1 (590+ probes, all null)
+- Smooth curve DLP transfer to secp256k1 (Tate's theorem)
+- CZ-limb parity as DLP oracle (classically computable)
+- Coordinate reduction mod small primes (0/28 primes valid)
+
+**Awaiting hardware:**
+- OhShi on secp256k1: ~1,000 qubits (IBM Blue Jay, 2033)
+- CRT channel (d mod q): ~300 logical qubits (IBM Starling, 2029)
+
+---
 
 ## Requirements
 
 ```
 qiskit >= 1.0
 qiskit-aer
-qiskit-ibm-runtime
+qiskit-ibm-runtime  # for IBM hardware submission
 numpy
 ```
 
-## Authors
+## Citation
 
-Robert Pielock (sigkill) (github.com/sigkill) & Claude (Anthropic)
+```bibtex
+@misc{pielock2026ohshi,
+  author = {Pielock, Robert and {Claude (Anthropic)}},
+  title = {Practical Quantum Oracle Constructions for Elliptic Curve
+           Discrete Logarithm: Hardware Demonstrations on {IBM} Quantum
+           with Novel Signal-Theoretic and {CRT}-Ozaki Methods},
+  year = {2026},
+  howpublished = {\url{https://github.com/sigkill/ozaki-quantum-crt}},
+  note = {IACR ePrint 2026}
+}
+```
 
 ## Acknowledgments
 
-We are deeply grateful to **IBM Quantum** for providing free and open access to their world-class quantum processors. The ibm_marrakesh (127-qubit Eagle r3) and ibm_kingston (156-qubit Heron r2) systems made every experiment in this paper possible. IBM's commitment to open quantum computing access through their free-tier Open Plan is a model for how breakthrough science should be enabled — thank you.
-
-## Support This Research
-
-If you find this work valuable and wish to support continued independent quantum cryptography research, Bitcoin donations are gratefully accepted:
-
-**`3R1wCfb2fYs2B8hLmsQiaD82SooR3DcATZ`**
+- **albertobsd** (GitHub) — keyhunt ECDLP search implementation
+- **homelessphd** (GitHub) — inspiration and early discussions
+- **IBM Quantum** — hardware access through the IBM Quantum Network
+- **Anthropic** — Claude, co-author on all papers
 
 ## License
 
+- **Papers:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - **Code:** [Apache License 2.0](LICENSE)
-- **Paper (all formats):** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)

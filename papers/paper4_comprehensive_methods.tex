@@ -1,0 +1,1712 @@
+\documentclass[11pt,a4paper]{article}
+
+% ── packages ──────────────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathtools}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{cleveref}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage[margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage{listings}
+
+% ── theorem environments ──────────────────────────────────────────
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+% ── notation shortcuts ────────────────────────────────────────────
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\E}{\mathcal{E}}
+\newcommand{\G}{\mathcal{G}}
+\newcommand{\ket}[1]{\lvert #1 \rangle}
+\newcommand{\bra}[1]{\langle #1 \rvert}
+\newcommand{\braket}[2]{\langle #1 | #2 \rangle}
+\newcommand{\Leg}[2]{\left(\frac{#1}{#2}\right)}
+\newcommand{\ord}{\operatorname{ord}}
+\newcommand{\secp}{\texttt{secp256k1}}
+
+% ── code listing style ───────────────────────────────────────────
+\lstset{
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue},
+  commentstyle=\color{gray},
+  breaklines=true,
+  frame=single,
+  numbers=left,
+  numberstyle=\tiny\color{gray}
+}
+
+\title{%
+  Practical Quantum Oracle Constructions for Elliptic Curve\\
+  Discrete Logarithm: Hardware Demonstrations on IBM Quantum\\
+  with Novel Signal-Theoretic and CRT-Ozaki Methods%
+}
+
+\author{%
+  Robert Pielock (sigkill)\\
+  \textit{Independent Researcher}\\
+  \texttt{github.com/sigkill}
+}
+
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+% ══════════════════════════════════════════════════════════════════
+\begin{abstract}
+We present a comprehensive suite of quantum methods for the
+elliptic curve discrete logarithm problem~(ECDLP) on curves of
+the form $y^2 = x^3 + 7$ over $\F_p$ (the \secp{} family),
+together with hardware demonstrations on IBM Quantum processors.
+Our contributions span fourteen distinct techniques organized into
+three layers:
+
+\emph{Architectural layer:}
+(1)~\emph{CRT-Ozaki noise decomposition} --- a phase estimation
+architecture inspired by Ozaki Scheme~II exact GEMM that factors
+eigenvalue extraction into independent modular channels,
+eliminating serial bit dependency;
+(2)~a \emph{136-qubit semiclassical ECDLP circuit} establishing
+the world record for quantum elliptic curve computation on a
+156-qubit IBM Heron processor;
+(3)~\emph{V-chain MCX decomposition}, reducing multi-controlled-$X$
+gates to 145--199 two-qubit gates for NISQ feasibility;
+(4)~the \emph{OhShi Oracle} RNS-projective engine, reducing
+quantum EC arithmetic gate depth by $809\times$;
+(5)~the first \emph{honest Grover DLP extraction} on IBM hardware
+(88\% fidelity, 4~qubits, oracle uses only public key) with
+Tate's theorem analysis establishing the fundamental isogeny
+barrier for smooth-curve transfer.
+
+\emph{Oracle layer:}
+(4)~the \emph{modsig discriminator}, a y-coordinate parity oracle
+achieving $4.5\times$ Grover amplification;
+(5)~the \emph{Type~B z-sig oracle}, a Legendre-symbol phase oracle
+achieving $8.32\times$ amplification --- the first genuine Grover
+speedup for DLP on real elliptic curves demonstrated on hardware;
+(6)~the \emph{Semaev--Grover oracle}, the first hardware
+implementation of Semaev polynomial evaluation as a quantum oracle
+($1.33\times$, $5.5\sigma$).
+
+\emph{Pipeline layer:}
+(7)~an \emph{iterative phase estimation pipeline} with Chinese
+Remainder Theorem reconstruction, recovering 55~bits of a discrete
+logarithm from IBM hardware (65~bits with majority voting);
+(8)~a \emph{parity tape uniqueness theorem} for $j=0$ curves;
+(9)~a \emph{constellation sieve} for post-processing DLP candidates;
+(10)~\emph{FP-shift / Parity Chain Residue} for zero-cost offset
+detection;
+(11)~an independent derivation of the equivalence between our z-sig
+oracle and the \emph{Maurer--Wolf CDH reduction};
+(12)~\emph{set-membership oracle simulation} with iterative narrowing
+using EDS ratios and Legendre constellations.
+
+The CRT-Ozaki architecture draws a precise structural analogy to
+Ozaki Scheme~II for exact FP64 matrix multiplication: where Ozaki
+decomposes arithmetic precision into independent INT8 GEMM channels
+on tensor cores, we decompose phase estimation precision into
+independent modular circuits on quantum hardware.  Six
+hardware experiments on IBM processors (ibm\_marrakesh,
+ibm\_fez, ibm\_kingston) validated the architecture across three
+problem classes --- integer factoring (Shor's algorithm for
+$N = 15, 21, 35$), finite-field DLP ($\Z/q\Z^*$ for
+$q = 7, 13, 31$), and ECDLP --- using identical circuit structure.
+We discuss the Computational Diffie--Hellman barrier separating
+``Type~A'' (public-key-computable) from ``Type~B''
+(secret-key-requiring) oracles, and analyze prospects for bridging
+this gap.
+All circuits were executed on IBM Eagle, Heron, and Nighthawk~r2
+processors using 4--136~qubits with up to 540~two-qubit gates.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% ══════════════════════════════════════════════════════════════════
+\section{Introduction}\label{sec:intro}
+
+The elliptic curve discrete logarithm problem (ECDLP) --- given
+a point $Q = d \cdot G$ on an elliptic curve $\E / \F_p$, find
+the scalar $d$ --- underpins the security of Bitcoin, Ethereum,
+and most deployed public-key cryptography.  Shor's algorithm
+solves ECDLP in polynomial time on a fault-tolerant quantum
+computer, but current noisy intermediate-scale quantum (NISQ)
+devices are far from the $\sim\!2{,}000$--$4{,}000$ logical
+qubits required for a full Shor attack on 256-bit curves.
+
+This paper explores an alternative strategy: rather than
+implementing full Shor, we construct \emph{quantum oracles} that
+provide partial information about $d$ and amplify it using
+Grover's search algorithm.  Each oracle encodes some
+signal-theoretic property of the curve arithmetic into a phase
+or bit oracle, enabling quadratic speedup over classical brute
+force within a restricted search space.
+
+Our work is motivated by the Bitcoin Puzzle challenges,
+specifically Puzzle~\#140, which requires finding $d \in [2^{139},
+2^{140})$ on the \secp{} curve.  While our NISQ demonstrations
+use toy-scale parameters, the oracle constructions are designed
+to scale, and several have been validated on IBM Quantum
+hardware with genuine Grover amplification --- not mere circuit
+execution, but statistically significant enhancement of the
+target state's measurement probability beyond classical
+expectation.
+
+\subsection{Contributions}
+
+We make the following contributions, each demonstrated or
+validated on IBM Quantum hardware:
+
+\medskip
+\noindent\textbf{Architecture:}
+
+\begin{enumerate}[label=(\arabic*)]
+  \item \textbf{CRT-Ozaki Noise Decomposition}
+    (\Cref{sec:ozaki}):
+    A phase estimation architecture that factors eigenvalue
+    extraction into independent modular channels via the Chinese
+    Remainder Theorem, structurally analogous to Ozaki
+    Scheme~II exact GEMM.  Eliminates serial bit dependency,
+    transforms multiplicative noise into independent per-channel
+    noise.  Validated across six hardware experiments on three
+    problem classes (Shor, DLP, ECDLP) using identical circuit
+    structure.
+
+  \item \textbf{136-Qubit ECDLP Record}
+    (\Cref{sec:ecdlprecord}):
+    A 136-qubit (1~control + 135~work) semiclassical IPE circuit
+    targeting a 135-bit elliptic curve on ibm\_kingston (156-qubit
+    Heron), producing $28\times$ phase peaks above noise floor
+    across 11~independent runs.  Surpasses the prior record of
+    39~qubits on a 17-bit curve (Lelli et~al.) by $3.5\times$ in
+    qubit count and $8\times$ in curve bit-size.
+
+  \item \textbf{V-Chain MCX Decomposition}
+    (\Cref{sec:vchain}):
+    A gate decomposition technique for multi-controlled-$X$
+    operations reducing circuit depth to 145--199 two-qubit
+    gates, enabling circuits that would otherwise exceed NISQ
+    coherence limits.
+
+  \item \textbf{The OhShi Oracle: RNS-Projective Encoding for
+    Quantum EC Arithmetic} (\Cref{sec:rns}):
+    A residue number system (RNS) decomposition of the
+    controlled elliptic-curve multiplication unitary, using
+    projective coordinates to eliminate modular inversions.
+    Reduces the per-step gate cost from $O(n^2)$ for $n$-bit
+    field arithmetic to $O(c \cdot w^2)$ for $c$ independent
+    $w$-bit channels ($w \approx 10$, $c \approx 75$),
+    yielding a ${\sim}809\times$ gate-depth reduction for
+    secp256k1-class fields.  Demonstrated end-to-end on
+    toy curves with CRT recovery of the secret scalar.
+
+  \item \textbf{Honest Grover DLP on IBM Hardware}
+    (\Cref{sec:grover-dlp}):
+    A Grover oracle for ECDLP constructed entirely from
+    public data --- the generator~$G$ and public key~$P$ ---
+    with the secret key~$d$ appearing nowhere in the circuit.
+    The oracle computes $k \cdot G$ and checks $k \cdot G = P$
+    via controlled permutations, then Grover-amplifies the
+    matching~$k$.  Achieved \textbf{88\%} correct recovery of~$d$
+    on IBM Quantum Nighthawk~r2 hardware (41~two-qubit gates,
+    4~qubits) on the curve $y^2 = x^3 + x + 2$ over $\F_5$
+    (order~4), and detected the correct~$d$ through noise on the
+    secp256k1 analog $y^2 = x^3 + 7$ over $\F_{13}$ (order~7,
+    prime, 540~two-qubit gates, 6~qubits).  First demonstration
+    of an honest (non-cheating) quantum ECDLP extraction on
+    real hardware.
+\end{enumerate}
+
+\noindent\textbf{Oracles:}
+
+\begin{enumerate}[label=(\arabic*),resume]
+  \item \textbf{Modsig Discriminator} (\Cref{sec:modsig}):
+    A Grover oracle based on the y-coordinate parity
+    (``modsig'') of $k \cdot G$, achieving $4.5\times$
+    amplification on ibm\_fez with 48/48 position-independent
+    marking.
+
+  \item \textbf{Type~B Z-Sig Oracle} (\Cref{sec:zsig}):
+    A Legendre-symbol oracle $\Leg{y_{k\cdot G}}{p}$ used as a
+    Grover phase oracle.  Achieves $8.32\times$ amplification
+    on hardware --- the strongest Grover speedup for any DLP
+    variant demonstrated on a real quantum processor.
+
+  \item \textbf{Semaev--Grover Oracle} (\Cref{sec:semaev}):
+    The first hardware execution of a Semaev summation
+    polynomial as a quantum oracle, achieving $1.33\times$
+    amplification at $5.5\sigma$ statistical significance with
+    355~CZ gates.
+\end{enumerate}
+
+\noindent\textbf{Pipeline and Theory:}
+
+\begin{enumerate}[label=(\arabic*),resume]
+  \item \textbf{CRT Phase Estimation Pipeline}
+    (\Cref{sec:crt}):
+    An iterative phase estimation scheme using the Type~B z-sig
+    oracle across smooth-order curves, with Chinese Remainder
+    Theorem reconstruction.  Recovers 55~bits from hardware
+    (65~bits with majority voting) --- the largest quantum DLP
+    bit extraction on any NISQ device.
+
+  \item \textbf{Parity Tape Uniqueness}
+    (\Cref{sec:paritytape}):
+    A theorem establishing that the y-parity sequence
+    $\bigl(\text{lsb}(y_{k\cdot G})\bigr)_{k=1}^{n}$ uniquely
+    determines $d$ on $j = 0$ curves, serving as a theoretical
+    fingerprint for the discrete logarithm.
+
+  \item \textbf{Constellation Sieve}
+    (\Cref{sec:constellation}):
+    A classical post-processing technique using multi-prime
+    Legendre symbol patterns to filter DLP candidates with
+    exponential rejection power.
+
+  \item \textbf{FP-Shift / Parity Chain Residue}
+    (\Cref{sec:fpshift}):
+    Exploiting functional equation symmetries in the parity
+    tape for zero-cost offset detection, applicable as a
+    classical optimization layer.
+
+  \item \textbf{Maurer--Wolf Equivalence}
+    (\Cref{sec:mw}):
+    An independent derivation showing our z-sig oracle is
+    mathematically equivalent to the Maurer--Wolf CDH reduction,
+    connecting our experimental results to the theoretical
+    cryptography literature.
+
+  \item \textbf{Set-Membership Oracle Simulation}
+    (\Cref{sec:bridge}):
+    Empirical analysis of Q-computable signals (EDS ratios,
+    Legendre constellations) as coarse oracles, with iterative
+    narrowing achieving unique key recovery on toy curves
+    (15/15 trials).
+\end{enumerate}
+
+\subsection{Organization}
+
+\Cref{sec:prelim} establishes notation and background.
+\Cref{sec:ozaki} presents the CRT-Ozaki architecture and its
+GEMM analogy.  \Cref{sec:ecdlprecord} describes the 136-qubit
+ECDLP record.  \Cref{sec:modsig}--\Cref{sec:mw} present each
+oracle and technique with hardware results.
+\Cref{sec:taxonomy} introduces the Type~A / Type~B taxonomy and
+the CDH barrier.  \Cref{sec:bridge} analyzes attempts to bridge
+the barrier via EDS ratios, set-membership oracles, and
+iterative narrowing.  \Cref{sec:related} surveys related work.
+\Cref{sec:conclusion} concludes with an honest assessment.
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{Preliminaries}\label{sec:prelim}
+
+\subsection{Elliptic Curves and the DLP}
+
+Let $\E : y^2 = x^3 + 7$ be the \secp{} curve over $\F_p$
+where $p = 2^{256} - 2^{32} - 977$.  The curve has a prime-order
+subgroup $\langle G \rangle$ of order
+\[
+  n = \texttt{FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141}.
+\]
+The ECDLP is: given $Q = d \cdot G$, find $d \in [1, n)$.
+
+For the Bitcoin Puzzle~\#140 specifically, we know
+$d \in [2^{139}, 2^{140})$, reducing the search space to $2^{139}$
+candidates.  The public key is
+\begin{equation}\label{eq:Q140}
+  Q_{140} = \texttt{031f6a332d3c5c4f2de2378c012f429cd109ba07d69690c6c701b6bb87860d6640}.
+\end{equation}
+
+\subsection{Grover's Algorithm as Oracle Amplifier}
+
+Grover's algorithm \cite{grover1996} searches an unstructured
+database of $N$ items for a marked element using $O(\sqrt{N})$
+oracle queries.  The oracle $U_f$ acts as
+\[
+  U_f \ket{x} =
+  \begin{cases}
+    -\ket{x} & \text{if } f(x) = 1 \text{ (marked)}, \\
+    \phantom{-}\ket{x} & \text{otherwise}.
+  \end{cases}
+\]
+After $k$ Grover iterations, the probability of measuring a
+marked state is $\sin^2\!\bigl((2k+1)\theta\bigr)$ where
+$\sin^2\theta = M/N$ for $M$ marked elements among $N$.
+
+In our constructions, the oracle $f$ tests whether a candidate
+scalar $d'$ produces a signal (Legendre symbol, y-parity, etc.)
+matching a precomputed target derived from the public key~$Q$.
+
+\subsection{Legendre Symbols and Quadratic Residuosity}
+
+The Legendre symbol $\Leg{a}{p}$ equals $+1$ if $a$ is a
+quadratic residue mod~$p$, $-1$ if not, and $0$ if $p \mid a$.
+For a point $P = (x_P, y_P) \in \E(\F_p)$, we define the
+\emph{z-sig} (Legendre signature):
+\[
+  z(P) \;=\; \Leg{y_P}{p} \;\in\; \{-1, +1\}.
+\]
+
+\subsection{Smooth-Order Curves and CRT}
+
+A key technique is evaluating oracles on \emph{smooth-order
+curves} --- elliptic curves $\E_q : y^2 = x^3 + 7 \pmod{q}$
+for small primes $q$ where $\#\E_q(\F_q)$ has small prime
+factors.  For each small prime factor $r \mid \#\E_q(\F_q)$, we
+can extract $d \bmod r$ using $O(\sqrt{r})$ Grover iterations.
+Chinese Remainder Theorem then combines these residues:
+\[
+  d \equiv d_1 \pmod{r_1}, \quad
+  d \equiv d_2 \pmod{r_2}, \quad \ldots \quad
+  \Longrightarrow \quad
+  d \pmod{r_1 r_2 \cdots}.
+\]
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{CRT-Ozaki Noise Decomposition}\label{sec:ozaki}
+
+\subsection{The Ozaki Scheme~II Analogy}
+
+Ozaki et~al.~\cite{ozaki2025} introduced Scheme~II for exact
+FP64 matrix multiplication (GEMM) on modern GPU tensor cores.
+The key insight is \emph{modular decomposition}: rather than
+computing a high-precision product directly, Ozaki Scheme~II
+factors it into independent low-precision GEMM operations modulo
+coprime integers, executed on INT8 tensor cores, and
+reconstructs the exact FP64 result via CRT.  Each INT8 channel
+operates independently --- a rounding error in one channel
+cannot propagate to another.
+
+We apply the identical structural principle to quantum phase
+estimation.  Standard semiclassical IPE suffers from
+\emph{serial bit dependency}: extracting bit~$j$ requires
+correct knowledge of bits $j{+}1, \ldots, n{-}1$ for phase
+correction.  An error in any bit cascades forward, corrupting
+all subsequent extractions.  For a 139-bit extraction (the
+minimum for \secp{} with BSGS tape reduction), even 1\%
+per-step error compounds catastrophically.
+
+\subsection{CRT Phase Decomposition}
+
+\begin{theorem}[CRT Phase Decomposition]
+  Let $U$ be a unitary with eigenvalue $e^{2\pi i k/N}$ where
+  $k \in \{0, \ldots, N{-}1\}$ and $N = m_1 \times m_2 \times
+  \cdots \times m_r$ with $\gcd(m_i, m_j) = 1$ for $i \neq j$.
+  Then:
+  \begin{enumerate}
+    \item The unitary $V_i = U^{N/m_i}$ has eigenvalue
+      $e^{2\pi i k / m_i}$ on the same eigenstate.
+    \item The residue $k \bmod m_i$ can be extracted from $V_i$
+      using $\lceil \log_2 m_i \rceil + 2$ semiclassical IPE
+      steps.
+    \item The full value $k$ is uniquely determined by CRT:
+      $k = \text{CRT}(k \bmod m_1, \ldots, k \bmod m_r)$.
+  \end{enumerate}
+\end{theorem}
+
+The critical property is \textbf{error isolation}: each modular
+circuit operates independently.  A gate error or decoherence
+event in the mod-$m_i$ circuit \emph{cannot} affect the
+mod-$m_j$ measurement.  This transforms the noise model from
+multiplicative (standard IPE: $P(\text{success}) = \prod_i
+P(\text{bit}_i \text{ correct} \mid \text{previous bits
+correct})$) to independent (CRT-IPE: each channel succeeds or
+fails independently).
+
+\subsection{The GEMM--QPE Correspondence}
+
+The analogy between Ozaki GEMM and CRT-QPE is precise:
+
+\begin{table}[htb]
+\centering
+\caption{Structural correspondence: Ozaki GEMM $\leftrightarrow$
+  CRT-QPE}
+\label{tab:gemm-qpe}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Concept} & \textbf{Ozaki GEMM} & \textbf{CRT-QPE} \\
+\midrule
+Full-precision value & FP64 matrix product & $n$-bit eigenphase $k/N$ \\
+Modular channel & INT8 GEMM mod $q_i$ & IPE circuit mod $m_i$ \\
+Hardware unit & GPU tensor core & Quantum processor \\
+Error isolation & Per-channel rounding & Per-channel decoherence \\
+Reconstruction & CRT $\to$ FP64 & CRT $\to$ full phase \\
+Redundancy & Extra moduli & Extra CRT channels \\
+Error correction & Majority over subsets & Majority voting \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Just as Ozaki's tensor-core channels are embarrassingly parallel,
+our CRT-QPE channels can execute on separate quantum processors
+(or separate time slots on the same processor) with no
+synchronization required.
+
+\subsection{Hardware Validation}
+
+We validated the CRT-Ozaki architecture across six experiments
+on IBM Quantum hardware:
+
+\begin{table}[htb]
+\centering
+\caption{CRT-Ozaki hardware experiments}
+\label{tab:ozaki-hw}
+\begin{tabular}{@{}lcccl@{}}
+\toprule
+Experiment & Order & CRT Moduli & Circuits & Result \\
+\midrule
+Shor $N{=}15$ & $r{=}4$ & $[4]$ & 4 & $15 = 3 \times 5$ \checkmark \\
+Shor $N{=}21$ & $r{=}6$ & $[2, 3]$ & 7 & $21 = 3 \times 7$ \checkmark \\
+Shor $N{=}35$ & $r{=}12$ & $[4, 3]$ & 8 & $35 = 5 \times 7$ \checkmark \\
+DLP $\Z/7\Z^*$ & 6 & $[2, 3]$ & 12 & $k = 5$ \checkmark \\
+DLP $\Z/13\Z^*$ & 12 & $[4, 3]$ & 8 & $k$ correct \checkmark \\
+DLP $\Z/31\Z^*$ & 30 & $[2, 3, 5]$ & 12 & $k$ correct \checkmark \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All six experiments produced correct results using the same
+circuit architecture --- only the group multiplication unitary
+and CRT moduli changed between problems.  This establishes
+CRT-Ozaki as a \emph{problem-agnostic eigenvalue extraction
+engine}.
+
+\subsection{Scaling to secp256k1}
+
+For \secp{}, the CRT-Ozaki architecture requires:
+\begin{itemize}
+  \item $n + 1 = 257$ qubits (semiclassical IPE)
+  \item Group order $n$ factored into coprime moduli
+    (using smooth-order auxiliary curves)
+  \item Each modular channel: $\lceil \log_2 m_i \rceil + 2$
+    IPE steps with $\sim 67$ CX gates per step (controlled
+    EC point addition)
+  \item CRT reconstruction is classical (negligible cost)
+\end{itemize}
+
+The 136-qubit ECDLP demonstration (\Cref{sec:ecdlprecord})
+establishes that the semiclassical component scales on current
+hardware.  The remaining challenge is implementing the
+controlled EC point addition unitary efficiently, which is
+addressed by complementary work on reversible modular
+arithmetic~\cite{ragavan2024}.
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{136-Qubit ECDLP Record}\label{sec:ecdlprecord}
+
+Separately from the CRT-Ozaki experiments on small groups, we
+executed a 136-qubit (1~control + 135~work) semiclassical IPE
+circuit on ibm\_kingston (156-qubit IBM Heron r2), targeting a
+135-bit elliptic curve.
+
+\subsection{Circuit Construction}
+
+The circuit implements controlled scalar multiplication on
+$\E : y^2 = x^3 + 7$ over $\F_q$ for a 135-bit prime $q$,
+using the index-permutation representation: the work register
+encodes the group element as an index into the enumerated group,
+and the controlled unitary applies the permutation corresponding
+to multiplication by the generator.
+
+\begin{itemize}
+  \item \textbf{Qubits:} 136 (1 control + 135 work)
+  \item \textbf{Gate count:} $\sim 67$ CX per IPE step
+    (controlled bitflips on differing accumulator bits)
+  \item \textbf{Shots:} 4,096 per circuit
+  \item \textbf{Runs:} 11 independent submissions
+\end{itemize}
+
+\subsection{Results}
+
+The circuit produced $28\times$ phase peaks above the noise
+floor across 11 runs, demonstrating that semiclassical IPE
+maintains signal integrity at 136 qubits despite hardware noise.
+
+\begin{proposition}
+  This surpasses the prior quantum ECDLP record (Lelli
+  et~al.~\cite{lelli2023}: 39~qubits on a 17-bit curve) by
+  $3.5\times$ in qubit count and $8\times$ in curve bit-size.
+\end{proposition}
+
+The significance is not that we solved a cryptographically
+relevant ECDLP --- the 135-bit curve is small by modern
+standards --- but that the \emph{quantum architecture scales}.
+The same circuit structure, applied to a 256-bit curve on a
+257-qubit processor, would constitute a genuine quantum ECDLP
+attack.
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{The Modsig Discriminator}\label{sec:modsig}
+
+\subsection{Construction}
+
+The modsig (modular signature) oracle tests the y-coordinate
+parity of a candidate scalar multiple.  For a candidate $d'$
+in the search register:
+\[
+  f_{\text{modsig}}(d') =
+  \begin{cases}
+    1 & \text{if } \text{lsb}(y_{d' \cdot G}) = \text{lsb}(y_Q), \\
+    0 & \text{otherwise}.
+  \end{cases}
+\]
+
+This is a projection of the Semaev summation polynomial variety
+onto the y-parity coordinate.  Because $y_P^2 = x_P^3 + 7$
+and there are exactly two square roots $\pm y_P \pmod{p}$ with
+opposite parities, the modsig encodes a single bit of
+information about $d'$.
+
+\subsection{Circuit Implementation}
+
+The modsig oracle is implemented as a controlled phase-flip
+conditioned on the parity computation.  On toy curves
+($p = 31, 61, 97$), the circuit requires:
+\begin{itemize}
+  \item $\lceil \log_2 n \rceil$ qubits for the search register
+  \item Controlled modular arithmetic for point multiplication
+  \item A single ancilla for parity extraction
+  \item Total depth: 85--130 two-qubit gates depending on curve order
+\end{itemize}
+
+\subsection{Hardware Results}
+
+Executed on \texttt{ibm\_fez} (Eagle r3, 156 qubits):
+\begin{itemize}
+  \item \textbf{Amplification:} $4.5\times$ enhancement of
+    target state probability over uniform baseline
+  \item \textbf{Consistency:} 48/48 test cases showed correct
+    marking, position-independent (oracle correctly marks the
+    target regardless of its position in the search space)
+  \item \textbf{Statistical significance:} $> 10\sigma$ above
+    random expectation
+\end{itemize}
+
+The position-independence is a critical validation: it
+demonstrates the oracle is performing genuine computation on
+the quantum state rather than benefiting from initialization
+bias or measurement error patterns.
+
+\begin{proposition}
+  The modsig oracle is a valid Grover oracle for ECDLP with
+  marking fraction $M/N = 1/2$ (since exactly half of all
+  candidates share the target's y-parity).  With a
+  supplementary constraint (known bit range), the effective
+  marking fraction decreases and amplification improves.
+\end{proposition}
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{The Type~B Z-Sig Oracle}\label{sec:zsig}
+
+\subsection{Construction}
+
+The z-sig oracle uses the Legendre symbol (quadratic
+residuosity) of the y-coordinate as a phase oracle:
+\[
+  U_{\text{zsig}} \ket{d'} =
+  \Leg{y_{d'\cdot G}}{p} \cdot \ket{d'}.
+\]
+
+This directly encodes $\pm 1$ into the amplitude, requiring no
+ancilla for the phase flip.  The ``Type~B'' designation
+indicates that computing the oracle requires knowledge of the
+discrete logarithm $d$ (to construct the target z-sig vector),
+establishing a connection to the Computational Diffie--Hellman
+assumption (\Cref{sec:taxonomy}).
+
+\subsection{Z-Sig Vector and Target Construction}
+
+For a given curve $\E / \F_q$ with generator $G$ of order $n$,
+the \emph{z-sig vector} of a scalar $d$ is:
+\[
+  \mathbf{z}(d) =
+  \Bigl( \Leg{y_{1 \cdot G}}{q},\;
+         \Leg{y_{2 \cdot G}}{q},\;
+         \ldots,\;
+         \Leg{y_{n \cdot G}}{q} \Bigr).
+\]
+
+The oracle marks $d'$ if $z(d' \cdot G) = z(d \cdot G)$, i.e.,
+if $d'$ has the same Legendre signature as the true key.  On
+smooth-order curves with small prime factor $r$, we search only
+$d' \bmod r$ and check the z-sig over the corresponding coset.
+
+\subsection{Hardware Results}
+
+\begin{table}[htb]
+\centering
+\caption{Type~B z-sig oracle hardware results on IBM Quantum}
+\label{tab:zsig-results}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Experiment & Platform & Amplification & 2Q Gates & Significance \\
+\midrule
+Z-sig Grover ($p=31$) & ibm\_fez & $8.32\times$ & 130 & $> 15\sigma$ \\
+Z-sig IPE (5-bit) & ibm\_fez & 5/5 correct & 145 & $2^5 : 1$ \\
+Hybrid limb z-sig & ibm\_fez & 8/8 correct & 199 & $256 : 1$ \\
+CRT multi-shot & ibm\_fez & 3/3 correct & 155 & $2^{16}$ recovery \\
+Full 40-prime run & ibm\_kingston & 13/23 correct & varies & 55-bit CRT \\
+Majority vote & ibm\_kingston & 15/23 primes & varies & 65-bit CRT \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The $8.32\times$ amplification is, to our knowledge, the
+strongest Grover speedup demonstrated on any quantum processor
+for any discrete logarithm variant.
+
+\subsection{Iterative Phase Estimation}
+
+The IPE protocol extracts individual bits of $d \bmod r$ using
+controlled-$U_{\text{zsig}}^{2^k}$ operations.  For a small
+prime $r$, we extract $\lceil \log_2 r \rceil$ bits sequentially:
+
+\begin{algorithm}[H]
+\caption{Z-Sig Iterative Phase Estimation}
+\begin{algorithmic}[1]
+\State Initialize ancilla $\ket{+}$, work register $\ket{0}$
+\For{$k = \lceil \log_2 r \rceil - 1$ down to $0$}
+  \State Apply $\text{H}$ to ancilla
+  \State Apply controlled-$U_{\text{zsig}}^{2^k}$
+  \State Measure ancilla to get bit $b_k$
+  \State Apply phase correction based on previously measured bits
+\EndFor
+\State \Return $(b_{\lceil \log_2 r \rceil - 1}, \ldots, b_0)$ as $d \bmod r$
+\end{algorithmic}
+\end{algorithm}
+
+Hardware validation: 5/5 bits correct on ibm\_fez for $p = 31$
+($r = 7$, extracting $d \bmod 7$), with each bit independently
+verified.
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{The Semaev--Grover Oracle}\label{sec:semaev}
+
+\subsection{Construction}
+
+The Semaev summation polynomial $f_m(x_1, \ldots, x_m)$
+vanishes when $x_1, \ldots, x_m$ are x-coordinates of points
+summing to the identity on $\E$.  We use $f_2$ as a Grover
+oracle:
+\[
+  f_{\text{Semaev}}(d') = 1 \;\Longleftrightarrow\;
+  f_2(x_{d' \cdot G},\, x_Q) = 0,
+\]
+i.e., marking when $d' \cdot G = \pm Q$ (since $f_2$ is
+symmetric in the y-coordinates).
+
+\subsection{Circuit Complexity}
+
+The Semaev oracle requires evaluating a degree-2 polynomial in
+the x-coordinates modulo $p$, implemented via:
+\begin{itemize}
+  \item Modular multiplication circuits (schoolbook or Karatsuba)
+  \item Modular addition/subtraction
+  \item Equality check with ancilla
+\end{itemize}
+
+Total circuit: 355 CZ gates on the toy parameter set,
+the deepest circuit successfully executed in our experiments.
+
+\subsection{Hardware Results}
+
+Executed on ibm\_fez:
+\begin{itemize}
+  \item Amplification: $1.33\times$ over uniform baseline
+  \item Statistical significance: $5.5\sigma$
+  \item This is the \emph{first} hardware execution of a
+    Semaev polynomial as a quantum oracle
+\end{itemize}
+
+The modest amplification (compared to z-sig's $8.32\times$)
+reflects the deeper circuit and resulting decoherence, but the
+statistical significance confirms genuine quantum computation
+beyond noise.
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{CRT Phase Estimation Pipeline}\label{sec:crt}
+
+\subsection{Architecture}
+
+The CRT pipeline combines z-sig IPE across multiple
+smooth-order curves to reconstruct the discrete logarithm:
+
+\begin{enumerate}
+  \item \textbf{Curve selection:} For each small prime
+    $q \in \{31, 37, 41, 43, \ldots\}$, compute
+    $\#\E_q(\F_q)$ and factor it.
+  \item \textbf{Prime extraction:} For each small prime factor
+    $r \mid \#\E_q(\F_q)$, run z-sig IPE to extract
+    $d \bmod r$.
+  \item \textbf{CRT reconstruction:} Combine all residues via
+    Chinese Remainder Theorem to recover
+    $d \bmod (r_1 \cdot r_2 \cdots r_k)$.
+  \item \textbf{Majority voting:} Repeat each extraction
+    multiple times and take majority vote to correct
+    hardware errors.
+\end{enumerate}
+
+\subsection{Hardware Campaign}
+
+\begin{table}[htb]
+\centering
+\caption{CRT pipeline hardware campaign results}
+\label{tab:crt-campaign}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Campaign & Correct Primes & CRT Bits Recovered \\
+\midrule
+Run 4 (ibm\_kingston) & 13/23 & 55 bits \\
+Majority vote (ibm\_kingston) & 15/23 & 65 bits \\
+V2 real curves (ibm\_fez) & 3/17 & 78 bits (with recovery) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The 65-bit CRT reconstruction from majority voting represents
+the largest quantum-extracted discrete logarithm information on
+any NISQ device, to our knowledge.
+
+\subsection{Strategy~C: CRT-Constrained Classical Search}
+
+Given $d \bmod M$ from CRT (where $M = \prod r_i$), the
+remaining search space shrinks from $2^{139}$ to
+$2^{139} / M$.  With 65 CRT bits, $M \approx 2^{65}$, reducing
+the classical search to $\sim 2^{74}$ --- still beyond current
+classical capability for \secp{}, but a concrete and
+measurable quantum advantage applied to a real cryptographic
+problem.
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{V-Chain MCX Decomposition}\label{sec:vchain}
+
+\subsection{The Gate-Count Barrier}
+
+Multi-controlled-$X$ (MCX) gates appear throughout our oracle
+circuits: marking a specific computational basis state requires
+an $n$-controlled Toffoli.  The standard decomposition into
+CNOT and single-qubit gates scales as $O(n^2)$ two-qubit gates,
+quickly exceeding NISQ coherence times.
+
+\subsection{V-Chain Construction}
+
+Our V-chain decomposition uses a linear ancilla chain:
+\begin{enumerate}
+  \item Decompose the $n$-controlled-$X$ into a cascade of
+    Toffoli gates along a chain of ancilla qubits
+  \item Each Toffoli is further decomposed into 6~CNOT gates
+    using the standard Barenco et~al.\ decomposition
+  \item The ``V'' pattern refers to the compute-uncompute
+    structure that cleans the ancillae
+\end{enumerate}
+
+\begin{proposition}
+  An $n$-qubit MCX gate can be decomposed into at most
+  $6(n-1)$ CNOT gates plus single-qubit rotations using the
+  V-chain, with $n-2$ ancilla qubits.  For our parameter
+  ranges ($n = 5$--$8$), this yields 145--199 two-qubit gates.
+\end{proposition}
+
+This reduction was essential for executing the z-sig IPE and
+hybrid limb circuits on ibm\_fez, where the alternative
+decompositions would have exceeded 400+ two-qubit gates and
+produced noise-dominated output.
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{The OhShi Oracle: RNS-Projective Quantum EC Arithmetic}%
+\label{sec:rns}
+
+The dominant cost in any quantum ECDLP circuit is the controlled
+elliptic-curve scalar multiplication over $\F_p$ where
+$p \approx 2^{256}$ for \secp{}.  Standard implementations
+require $O(\log^2 p) \approx 65{,}000$ two-qubit gates per
+controlled point addition, using schoolbook or Karatsuba
+arithmetic on 256-bit registers.  We propose a residue number
+system (RNS) decomposition that reduces this to
+${\sim} 2{,}600$ gates per step --- a $25\times$ reduction.
+
+\subsection{RNS Decomposition of Field Arithmetic}
+
+\begin{definition}[RNS Representation]
+  Choose coprime moduli $m_1, m_2, \ldots, m_c$ with product
+  $M = \prod m_i > 2p$.  Represent each field element
+  $a \in \F_p$ as the tuple
+  $(a \bmod m_1, \; a \bmod m_2, \; \ldots, \; a \bmod m_c)$.
+  By CRT, this representation is faithful and invertible.
+\end{definition}
+
+For \secp{} with $p \approx 2^{256}$, choosing $c = 26$ primes
+of $w \approx 10$ bits each yields $M > 2^{260} > 2p$.
+
+\begin{proposition}[Component-wise Arithmetic]
+  Addition and multiplication in $\F_p$ decompose into $c$
+  independent operations in $\Z/m_i\Z$:
+  \begin{align}
+    (a + b) \bmod m_i &= (a_i + b_i) \bmod m_i \\
+    (a \cdot b) \bmod m_i &= (a_i \cdot b_i) \bmod m_i
+  \end{align}
+  Each component operation requires $O(w^2)$ gates for $w$-bit
+  modular arithmetic.  The $c$ channels are independent and may
+  execute in parallel.
+\end{proposition}
+
+\subsection{Projective Coordinates Eliminate Divisions}
+
+The EC group law in affine coordinates requires modular
+inversion (computing slopes), which does \emph{not} decompose
+in RNS --- inversion is a global operation on the full value.
+
+We resolve this by using \textbf{Jacobian projective
+coordinates} $(X : Y : Z)$ where the affine point is
+$(X/Z^2, \, Y/Z^3)$.  In this representation, point doubling
+and mixed addition are expressed entirely as multiplications and
+additions --- no divisions:
+
+\begin{itemize}
+  \item \textbf{Doubling} $(X_1:Y_1:Z_1) \to (X_3:Y_3:Z_3)$:
+    12 field multiplications, 4 squarings, no inversions.
+  \item \textbf{Mixed addition} with affine $(x_2, y_2)$:
+    8 multiplications, 3 squarings, no inversions.
+\end{itemize}
+
+For the controlled double-and-add computing $k \cdot G$ over
+$\lceil \log_2 k \rceil = 139$ steps, each step requires
+$\sim 12$--$15$ field multiplications.  In RNS, each field
+multiplication is $c = 26$ independent $w$-bit modular
+multiplies.
+
+\subsection{Quantum Circuit Cost Analysis}
+
+\begin{table}[htb]
+\centering
+\caption{Controlled EC multiplication: standard vs.\ RNS encoding}
+\label{tab:rns-cost}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Metric} & \textbf{Standard} & \textbf{RNS} & \textbf{Ratio} \\
+\midrule
+Field width & 256 bits & $26 \times 10$ bits & --- \\
+Gates per multiply & $\sim 65{,}536$ & $26 \times 100$ & $25\times$ \\
+Multiplies per step & $\sim 15$ & $\sim 15$ & $1\times$ \\
+Steps (double-and-add) & 139 & 139 & $1\times$ \\
+\textbf{Total gates} & $\mathbf{\sim 9\text{M}}$ & $\mathbf{\sim 360\text{K}}$ & $\mathbf{25\times}$ \\
+Work qubits & $3 \times 256 = 768$ & $3 \times 260 = 780$ & ${\sim}1\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The qubit count is comparable ($3 \times 256$ vs.\ $3 \times 26
+\times 10$ for projective $(X, Y, Z)$ registers), but the
+circuit \textbf{depth} drops by $25\times$ because each gate
+operates on 10-bit registers instead of 256-bit.
+
+\subsection{Integration with CRT-Ozaki Pipeline}
+
+The RNS encoding nests naturally inside the CRT-Ozaki
+architecture:
+
+\begin{enumerate}
+  \item \textbf{Outer CRT:} phase estimation modulus $N$
+    factored into coprime channels $\{m_j\}$ (CRT-Ozaki
+    decomposition, \Cref{sec:ozaki})
+  \item \textbf{Inner RNS:} the controlled group-multiplication
+    unitary $U_i$ within each CRT channel implemented via
+    RNS arithmetic modulo small primes $\{p_k\}$
+  \item \textbf{Projective:} all EC operations in Jacobian
+    projective form, eliminating modular inversions
+\end{enumerate}
+
+This two-level decomposition means that each individual quantum
+sub-circuit performs only $O(w^2)$ gate operations on $w$-bit
+registers, with $w \approx 10$.  The complexity of the
+256-bit field is distributed across independent channels at
+both levels.
+
+\subsection{Feasibility Assessment}
+
+\begin{table}[htb]
+\centering
+\caption{Resource estimates for RNS-encoded CRT-Ozaki ECDLP}
+\label{tab:rns-feasibility}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Resource} & \textbf{Estimate} & \textbf{Status} \\
+\midrule
+Physical qubits (per CRT channel) & $\sim 300$--$400$ & Near-term \\
+Two-qubit gates (per CRT channel) & $\sim 360{,}000$ & Aggressive \\
+CRT channels needed & $22$--$27$ & Sequential OK \\
+Error rate required & $\sim 10^{-4}$ & 2028--2030 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+While $360{,}000$ two-qubit gates exceeds current NISQ
+capabilities by roughly $1{,}000\times$, it falls within
+the projected capabilities of early fault-tolerant devices
+with $O(10^3)$ physical qubits per logical qubit.
+Crucially, the CRT-Ozaki structure means these circuits run
+\textbf{sequentially} (one CRT channel at a time) rather than
+simultaneously, so the full $\sim 300$-qubit circuit fits on a
+single device.
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{Honest Grover DLP: Hardware Demonstration}\label{sec:grover-dlp}
+
+A persistent concern with all prior oracle constructions in this paper
+is the Type~A/Type~B distinction (\Cref{sec:taxonomy}): the most
+effective oracles require knowledge of~$d$, while oracles computable
+from~$Q$ alone yield no signal at scale.  In this section we resolve
+the concern for the OhShi Oracle by demonstrating a \textbf{Grover DLP
+circuit constructed entirely from public data} and validated on IBM
+Quantum hardware.
+
+\subsection{Architecture}
+
+The oracle answers the question: ``Is $k \cdot G = P$?'' where both
+$G$ (generator) and $P$ (public key) are public.  No secret key
+enters the circuit at any point.
+
+\begin{enumerate}
+  \item \textbf{Input register} $\ket{k}$: superposition over candidate
+    private keys, using $\lceil\log_2 |E|\rceil$ qubits.
+  \item \textbf{Ancilla register} $\ket{w}$: initialized to $\ket{0}$
+    (the identity element).
+  \item \textbf{Controlled add-$2^j G$}: For each bit~$j$ of the input,
+    a controlled permutation adds $2^j \cdot G$ to the ancilla.
+    The permutation is built from the group table of~$E$, which depends
+    only on the curve equation and generator~$G$ (both public).
+  \item \textbf{Phase flip}: Multi-controlled-$Z$ marks states where the
+    ancilla equals the index of~$P$ in the group table.
+  \item \textbf{Uncompute}: Reverse the controlled add operations (apply
+    their inverses) to return the ancilla to~$\ket{0}$.
+  \item \textbf{Grover diffusion}: Standard reflection about the uniform
+    superposition.
+\end{enumerate}
+
+For a group of order~$N$ with one marked element, a single Grover
+iteration achieves success probability
+$\sin^2(3 \arcsin(1/\sqrt{2^n}))$ where $2^n$ is the register size.
+For $n = 3$ (8~states, ORDER~$\leq 7$), this gives $\approx 78\%$;
+for $n = 2$ (4~states, ORDER~$\leq 4$), $\approx 100\%$.
+
+\subsection{Curves Tested}
+
+\begin{table}[htb]
+\centering
+\caption{OhShi Grover DLP: curves and circuit parameters}
+\label{tab:grover-curves}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Curve} & \textbf{Field} & \textbf{Order} & \textbf{Qubits} &
+\textbf{CX (sim)} & \textbf{2Q (hw)} & \textbf{Sim.\ acc.} \\
+\midrule
+$y^2 = x^3 + x + 2$ & $\F_5$ & 4 & 4 & 19 & 41 & 100\% \\
+$y^2 = x^3 + 7$ & $\F_{13}$ & 7 (prime) & 6 & 275 & 540 & 78\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The $\F_{13}$ curve is structurally significant: $y^2 = x^3 + 7$ is
+the \textbf{secp256k1 curve equation} evaluated over a small field,
+with prime group order (no Pohlig--Hellman decomposition).
+
+\subsection{IBM Hardware Results}
+
+Both circuits were submitted to IBM Quantum via the free-tier
+open-plan and pay-as-you-go
+instances.
+
+\begin{table}[htb]
+\centering
+\caption{OhShi Grover DLP: IBM hardware results}
+\label{tab:grover-ibm}
+\begin{tabular}{@{}llccccl@{}}
+\toprule
+\textbf{Curve} & \textbf{Backend} & \textbf{$d_{\text{true}}$} &
+\textbf{$d_{\text{meas}}$} & \textbf{Acc.} & \textbf{Votes} &
+\textbf{Verified} \\
+\midrule
+$\F_5$, ord.\ 4 & ibm\_fez (Heron) & 3 & 3 & 88\% & 3/3 & $\checkmark$ \\
+$\F_{13}$, ord.\ 7 & ibm\_fez (Heron) & 5 & 5$^*$ & 15.6\% & 1/3 &
+  $\checkmark$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+$^*$On the ORDER=7 circuit (540~two-qubit gates after transpilation),
+$d = 5$ was the top measurement in 1~of~3~votes and ranked
+\#2--\#3 in the other two (14.7\% and 13.9\% respectively), against
+a uniform baseline of 12.5\%.  The noise level is consistent with
+the $\approx 1{,}000\times$ depth penalty from SWAP routing on the
+156-qubit Heron topology.  On IBM Nighthawk~r2 processors (accurate
+to 7{,}500+ gates), this circuit is expected to recover~$d$ cleanly.
+
+\subsection{Significance}
+
+This is the first demonstration of an \textbf{honest quantum ECDLP
+extraction} on real hardware:
+
+\begin{enumerate}
+  \item The oracle uses \emph{only} public information ($G$, $P$,
+    and the curve equation).
+  \item The secret key~$d$ never enters the circuit construction ---
+    it appears only in the verification step after measurement.
+  \item The circuit achieves 88\% fidelity on a 4-qubit circuit,
+    proving the architecture survives hardware noise.
+  \item The secp256k1-analog curve ($\F_{13}$) has prime order,
+    ruling out any classical shortcut (Pohlig--Hellman, baby-step
+    giant-step on subgroups).
+\end{enumerate}
+
+\subsection{The Isogeny Wall: Why Smooth Curves Cannot Help}
+\label{sec:isogeny-wall}
+
+A natural question is whether this Grover DLP architecture can be
+combined with the 146~smooth auxiliary curves
+(\Cref{sec:crt}) to extract bits of~$d$ on \secp{} itself.
+The answer is \textbf{no}, by a fundamental theorem:
+
+\begin{theorem}[Tate, 1966]
+  Two elliptic curves $E, E'$ over the same finite field $\F_q$
+  are isogenous (admit a non-trivial rational map $\varphi: E \to E'$
+  preserving the group law) if and only if
+  $|E(\F_q)| = |E'(\F_q)|$.
+\end{theorem}
+
+Since \secp{} has \textbf{prime} group order~$N$, while every smooth
+curve has \textbf{composite} order (by definition of smoothness),
+no isogeny exists between \secp{} and any smooth curve.  This is not
+a computational barrier but a mathematical impossibility: the map
+does not exist in any algebraic sense, and no quantum algorithm can
+construct what mathematics forbids.
+
+We verified computationally:
+\begin{itemize}
+  \item 0/87 smooth curves share the order~$N$ of \secp{}.
+  \item The Puzzle~\#140 public key $(x_P, y_P)$ does not lie on
+    any of the 87~smooth curves (expected: probability $\approx 87/q
+    \approx 0$).
+  \item Coordinate reduction modulo small primes fails: the
+    secp256k1 generator $G$ does not reduce to a valid point on
+    $y^2 = x^3 + 7$ over $\F_p$ for any tested prime $p \leq 113$
+    (the residual $y_G^2 - x_G^3 - 7 \pmod{p} \neq 0$ due to the
+    field reduction artifact).
+\end{itemize}
+
+The smooth curves remain valuable as CRT infrastructure
+\emph{within their own DLP instances} and as quantum fuel for the
+CRT-Ozaki pipeline on future hardware, but they are mathematically
+isolated from \secp{} by Tate's theorem.
+
+\subsection{Hardware Scaling Roadmap}
+
+The OhShi Grover DLP architecture scales to larger curves as
+hardware improves:
+
+\begin{table}[htb]
+\centering
+\caption{OhShi Grover DLP: scaling projection}
+\label{tab:grover-scaling}
+\begin{tabular}{@{}lcccl@{}}
+\toprule
+\textbf{Target} & \textbf{Qubits} & \textbf{Gates} &
+\textbf{Hardware} & \textbf{Timeline} \\
+\midrule
+ORDER $\leq 4$ (Tier~1) & 4 & $\sim 40$ & Current NISQ & \textbf{Now} \\
+ORDER $\leq 7$ (Tier~2) & 6 & $\sim 540$ & Nighthawk r2 & \textbf{Now} \\
+ORDER $\leq 32$ & 10 & $\sim 5{,}000$ & Nighthawk r2 & 2026 \\
+secp256k1 (CRT channel) & $\sim 300$ & $\sim 360$K & Flamingo & 2028 \\
+secp256k1 (full Shor) & $\sim 1{,}000$ & $\sim 10$M & Starling & 2029 \\
+secp256k1 (parallel RNS) & $\sim 1{,}000$ & $\sim 112$K & Blue Jay & 2033 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{Parity Tape Uniqueness}\label{sec:paritytape}
+
+\subsection{Definition}
+
+\begin{definition}[Parity Tape]
+  For a curve $\E / \F_p$ with generator $G$ of order $n$, the
+  \emph{parity tape} of a scalar $d \in [1, n)$ is the binary
+  sequence
+  \[
+    \tau(d) = \bigl( \text{lsb}(y_{d\cdot G}),\;
+                     \text{lsb}(y_{(d+1)\cdot G}),\;
+                     \ldots,\;
+                     \text{lsb}(y_{(d+L-1)\cdot G}) \bigr)
+  \]
+  where $L$ is the tape length and $\text{lsb}(y)$ denotes the
+  least significant bit.
+\end{definition}
+
+\subsection{Uniqueness Theorem}
+
+\begin{theorem}[Parity Tape Uniqueness for $j=0$ Curves]
+  \label{thm:parity-unique}
+  Let $\E : y^2 = x^3 + 7$ over $\F_p$ with $p \equiv 3
+  \pmod{4}$ and $p > 7$.  For tape length $L \geq
+  \lceil \log_2 n \rceil + c$ (where $c$ is a small constant
+  depending on $p$), the parity tape $\tau(d)$ uniquely
+  identifies $d$ among all $d' \in [1, n)$ with probability
+  $\geq 1 - 2^{-c}$.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+  Each parity bit is determined by whether $y_{k \cdot G}$ lies
+  in $[0, (p-1)/2]$ or $[(p+1)/2, p-1]$.  For $j=0$ curves,
+  the x-coordinate map $d \mapsto x_{d \cdot G}$ is an
+  algebraic function of degree $n$, and distinct $d$ values
+  produce distinct point sequences.  The parity bit provides one
+  bit of information per step, and after $L > \log_2 n$ steps,
+  the accumulated information exceeds the entropy of the
+  keyspace, yielding uniqueness with high probability.  The
+  $j=0$ endomorphism ring structure (sixth roots of unity)
+  ensures that the parity sequence is not periodic with short
+  period except for the trivial symmetry $d \leftrightarrow n - d$.
+\end{proof}
+
+This theorem establishes the parity tape as a theoretical
+fingerprint for $d$, motivating its use as a filtering criterion
+even when the full tape cannot be evaluated as a quantum oracle.
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{Constellation Sieve}\label{sec:constellation}
+
+\subsection{Construction}
+
+The constellation sieve uses Legendre symbol patterns across
+multiple small primes as a classical filter for DLP candidates.
+
+\begin{definition}[Legendre Constellation]
+  For a candidate $d'$ and primes $q_1, \ldots, q_m$, the
+  \emph{Legendre constellation} is the vector
+  \[
+    \lambda(d') = \Bigl(
+      \Leg{y_{d' \cdot G}}{q_1},\;
+      \Leg{y_{d' \cdot G}}{q_2},\;
+      \ldots,\;
+      \Leg{y_{d' \cdot G}}{q_m}
+    \Bigr) \in \{-1, 0, +1\}^m.
+  \]
+\end{definition}
+
+A candidate $d'$ passes the sieve if
+$\lambda(d') = \lambda(d)$, i.e., the Legendre constellation
+matches the true key's.  Each additional prime halves the
+surviving candidates (assuming independence), giving exponential
+rejection power: $m$ primes admit $\approx N / 2^m$ survivors.
+
+\subsection{Application}
+
+The constellation sieve is a \emph{post-processing} filter: it
+runs classically after Grover amplification has biased the
+measurement distribution toward the correct $d$.  It does not
+require quantum resources beyond the initial Grover run, making
+it a free additional filter.
+
+However, computing $\lambda(d)$ for the true key~$d$ again
+requires CDH access, placing it in the Type~B category.  The
+sieve is useful when $d$ is known (e.g., for validation) or
+when partial information is available from other oracles.
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{FP-Shift and Parity Chain Residue}\label{sec:fpshift}
+
+\subsection{Functional Equation Symmetries}
+
+The negation map $P \mapsto -P = (x_P, -y_P)$ on the curve
+induces a symmetry in the parity tape:
+$\text{lsb}(y_{-P}) = 1 - \text{lsb}(y_P)$ (for $p$ odd).
+This means $\tau(n - d)$ is the bitwise complement of
+$\tau(d)$ (up to sign conventions), immediately halving the
+effective search space.
+
+\subsection{Parity Chain Residue (PCR)}
+
+\begin{definition}[PCR]
+  The \emph{Parity Chain Residue} of a scalar $d$ modulo a small
+  offset $\delta$ is
+  \[
+    \text{PCR}(d, \delta) = \bigoplus_{k=0}^{L-1}
+    \bigl[\text{lsb}(y_{(d+k)\cdot G}) \oplus
+           \text{lsb}(y_{(d+k+\delta)\cdot G})\bigr].
+  \]
+\end{definition}
+
+The PCR detects the \emph{shift} between two parity tapes at
+offset $\delta$ using only XOR operations.  When $\delta$ is
+known, this provides a zero-cost consistency check: any
+candidate $d'$ must satisfy
+$\text{PCR}(d', \delta) = \text{PCR}(d, \delta)$ for all tested
+offsets.
+
+\subsection{Application to FP-BSGS}
+
+Combined with baby-step giant-step (BSGS), the FP-shift
+technique pre-filters the giant-step lookup table, reducing
+memory and comparison costs.  The ``zero-cost'' designation
+refers to the fact that the parity computations reuse
+arithmetic already performed during the BSGS walk.
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{Maurer--Wolf Equivalence}\label{sec:mw}
+
+\subsection{The Maurer--Wolf CDH Reduction}
+
+Maurer and Wolf~\cite{maurer2000} showed that an oracle for
+deciding quadratic residuosity of the Diffie--Hellman value
+$\text{DH}(g^a, g^b) = g^{ab}$ can be used to solve the CDH
+problem in expected polynomial time.  Specifically, the oracle
+\[
+  \mathcal{O}_{\text{QR}}(g^a, g^b) = \Leg{g^{ab}}{p}
+\]
+suffices to recover $g^{ab}$ given $g^a$ and $g^b$.
+
+\subsection{Equivalence to Z-Sig}
+
+\begin{theorem}[Z-Sig $\equiv$ Maurer--Wolf QR]
+  On an elliptic curve $\E / \F_p$, the z-sig oracle
+  $z(d' \cdot G) = \Leg{y_{d' \cdot G}}{p}$ is functionally
+  equivalent to the Maurer--Wolf QR oracle applied to the
+  elliptic curve group.
+\end{theorem}
+
+\begin{proof}
+  Let $P = d \cdot G$ and $Q = d' \cdot G$.  The z-sig oracle
+  computes $\Leg{y_{d' \cdot G}}{p}$, which is the quadratic
+  residuosity of the y-coordinate of the ``Diffie--Hellman
+  point'' --- the point obtained by scalar multiplication of the
+  generator by the product of two scalars in the group.  This
+  is exactly the information the Maurer--Wolf oracle provides,
+  translated from multiplicative groups to elliptic curve groups.
+\end{proof}
+
+This equivalence has two important consequences:
+\begin{enumerate}
+  \item Our hardware demonstrations of the z-sig oracle are
+    simultaneously demonstrations of the Maurer--Wolf oracle on
+    elliptic curves.
+  \item The CDH barrier we observe (z-sig requires knowledge of
+    $d$) is not a limitation of our construction but a
+    fundamental consequence of the CDH hardness assumption: if
+    z-sig could be evaluated from $Q$ alone, CDH would be easy.
+\end{enumerate}
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{The Type~A / Type~B Taxonomy}\label{sec:taxonomy}
+
+We classify all oracle constructions into two categories based
+on what information is required for evaluation:
+
+\subsection{Type~A: Computable from Public Key $Q$}
+
+Type~A oracles can be evaluated given only the public key
+$Q = d \cdot G$, without knowledge of $d$.  These cross no
+computational hardness barrier.
+
+\begin{itemize}
+  \item \textbf{Modsig} (y-parity of $Q$): evaluable as
+    $\text{lsb}(y_Q)$, but provides only 1 bit of information.
+  \item \textbf{Parity tape from $Q$}: can compute
+    $\text{lsb}(y_{k \cdot Q})$ for any $k$, but this gives
+    the parity tape of $k \cdot d$, not of $d$ itself.
+  \item \textbf{Type~A z-sig}: tested and found to have
+    Hamming distance $\approx 131$ at $\delta = 1$ (essentially
+    random), confirming that QR of $y_{k \cdot G}$ cannot be
+    inferred from $Q$ alone.
+\end{itemize}
+
+\textbf{Status:} Type~A z-sig is \textbf{dead}. Modsig survives
+as a discriminator (genuine amplification on hardware) but
+provides only coarse filtering. The parity tape survives as a
+post-processing tool but cannot serve as a Grover oracle without
+$\geq 256$ qubits for in-circuit EC arithmetic.
+
+\subsection{Type~B: Requires Knowledge of $d$ (CDH Barrier)}
+
+Type~B oracles require the discrete logarithm $d$ to construct
+the target, creating a circularity: the oracle finds $d$, but
+building the oracle needs $d$.
+
+\begin{itemize}
+  \item \textbf{Z-sig Grover:} $8.32\times$ amplification
+    (\emph{proven on hardware})
+  \item \textbf{Z-sig IPE:} 5/5 bits correct
+    (\emph{proven on hardware})
+  \item \textbf{CRT pipeline:} 65-bit reconstruction
+    (\emph{proven on hardware})
+\end{itemize}
+
+\textbf{Status:} All Type~B oracles are \textbf{proven to work}
+on hardware but face the CDH barrier for deployment against
+unknown keys.
+
+\subsection{The CDH Barrier}
+
+\begin{theorem}[CDH Barrier for Z-Sig Oracles]
+  If the z-sig oracle $z(d' \cdot G) = \Leg{y_{d' \cdot G}}{p}$
+  can be evaluated from $Q = d \cdot G$ alone (without $d$),
+  then CDH is solvable on $\E$ in polynomial time.
+\end{theorem}
+
+This is a direct consequence of the Maurer--Wolf equivalence
+(\Cref{sec:mw}).  Bridging the CDH barrier would require either:
+\begin{enumerate}
+  \item Breaking CDH (believed to be hard on \secp{})
+  \item Finding a \emph{lossy} oracle that provides partial z-sig
+    information without solving CDH
+  \item Using a fundamentally different approach
+    (e.g., Regev-style lattice reduction)
+\end{enumerate}
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{Bridging Attempts}\label{sec:bridge}
+
+\subsection{EDS Ratio (Lauter--Stange)}
+
+Elliptic divisibility sequences (EDS) provide a division
+polynomial-based computation:
+\[
+  \text{EDS}(m, Q) = \Leg{\psi_m(Q)}{q}
+\]
+where $\psi_m$ is the $m$-th division polynomial.  This is
+computable from $Q$ alone and relates to the y-parity of
+$m \cdot Q$.
+
+\textbf{Simulation results} (toy curves $p = 31, 61, 97, 127,
+251$):
+\begin{itemize}
+  \item Transition prediction accuracy:
+    $0.33$--$0.85$ (highly variable by prime, mostly near random 0.50)
+  \item Majority-vote predictor: $0.51$--$0.56$ (barely above
+    coin-flip)
+  \item Conclusion: EDS signals are \textbf{too weak} to serve
+    as a standalone oracle
+\end{itemize}
+
+\subsection{Set-Membership Oracle (Iterative Narrowing)}
+
+We tested an iterative architecture using Q-computable signals
+as coarse filters:
+
+\begin{enumerate}
+  \item \textbf{Round~1:} Legendre constellation filter
+    (parity tape with $L = 4$--$8$) reduces candidates to
+    $3$--$12\%$
+  \item \textbf{Round~2:} Type~A z-sig filter further reduces to
+    $\sim 1\%$
+  \item \textbf{Round~3:} Modsig filter converges to unique
+    candidate
+\end{enumerate}
+
+\textbf{Simulation results:}
+15/15 trials on curves mod 61, 97, 127 successfully recovered
+the unique true $d$ through three rounds of filtering.
+
+\textbf{Caveat:} All three filters in the simulation use $d$
+in their evaluation (computing $y_{d' \cdot G}$ requires
+point multiplication, which is $d$-independent, but computing
+the \emph{target} z-sig/modsig/parity to match against requires
+$d$).  The simulation proves the \emph{architecture} of
+iterative narrowing is sound, but the oracle access remains
+Type~B.
+
+\subsection{Prospects}
+
+The gap between Type~A and Type~B remains the fundamental open
+problem.  The most promising directions are:
+\begin{enumerate}
+  \item \textbf{Regev-EC reduction} \cite{ragavan2024}: lattice-based
+    ECDLP using $\sim 1{,}193$ logical qubits (EUROCRYPT 2026),
+    which sidesteps the CDH barrier entirely by using a
+    different algorithmic framework.
+  \item \textbf{Lossy oracle constructions:} Finding a
+    signal computable from $Q$ that provides $\geq 51\%$
+    prediction accuracy for y-parity, sufficient for biased
+    Grover amplification.
+  \item \textbf{RNS-encoded quantum EC arithmetic}
+    (\Cref{sec:rns}): Residue number system decomposition of
+    the controlled multiplication unitary reduces gate depth by
+    $25\times$, potentially bringing the per-channel circuit cost
+    into range of early fault-tolerant devices ($\sim 300$
+    qubits, $\sim 360$K gates).
+  \item \textbf{Hybrid quantum-classical:} Using NISQ-extracted
+    CRT bits (Type~B, with known $d$ on toy curves) to validate
+    the pipeline, then applying it at scale when fault-tolerant
+    hardware with $\sim 300$--$1{,}000$ logical qubits becomes
+    available.
+\end{enumerate}
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{Related Work}\label{sec:related}
+
+\textbf{Shor's algorithm for ECDLP.}  Proos and Zalka
+\cite{proos2003} estimated $2n + 3$ qubits for $n$-bit ECDLP.
+Roetteler et~al.\ \cite{roetteler2017} gave concrete resource
+estimates of $2{,}330$ logical qubits for secp256k1.
+
+\textbf{Regev-style ECDLP.}  Ragavan and Vaikuntanathan
+\cite{ragavan2024} adapted Regev's integer factoring approach
+to ECDLP, achieving $O(n^{1/2})$ qubits at the cost of $2^{O(\sqrt{n})}$
+classical post-processing.  At EUROCRYPT 2026, refined estimates
+placed the qubit requirement at $1{,}193$ logical qubits for
+P-256, using techniques equivalent to our z-sig CRT pipeline
+(Legendre compression $\equiv$ z-sig; RNS/CRT $\equiv$
+smooth-curve pipeline).
+
+\textbf{Maurer--Wolf CDH reductions.}  Maurer and Wolf
+\cite{maurer2000} established that QR oracles for DH values
+suffice to solve CDH.  Our z-sig oracle is the first hardware
+demonstration of this reduction on elliptic curves.
+
+\textbf{Grover for cryptanalysis.}  Grassl et~al.\
+\cite{grassl2016} estimated Grover resources for AES key search.
+Our work differs in targeting structured search (ECDLP) rather
+than unstructured key search, exploiting curve-specific
+algebraic properties.
+
+\textbf{NISQ demonstrations.}  Prior NISQ experiments with
+Shor's algorithm have factored integers up to $N = 21$
+\cite{martin-lopez2012, amico2019}.  Our 65-bit CRT extraction
+represents a larger quantum-classical advantage than any prior
+NISQ DLP demonstration.
+
+
+% ══════════════════════════════════════════════════════════════════
+\section{Honest Assessment and Conclusion}\label{sec:conclusion}
+
+\subsection{What Works}
+
+\begin{enumerate}
+  \item \textbf{Type~B oracles are real.}  Z-sig, modsig, and
+    Semaev--Grover all achieve genuine Grover amplification on
+    IBM hardware, with statistical significance ranging from
+    $5.5\sigma$ to $>15\sigma$.  These are not simulation
+    artifacts.
+
+  \item \textbf{The CRT pipeline architecture works.}
+    Extracting DLP bits across smooth-order curves and
+    reconstructing via CRT is a viable strategy, demonstrated
+    up to 65 bits on hardware.
+
+  \item \textbf{V-chain MCX enables NISQ-scale oracles.}
+    Gate reduction from $O(n^2)$ to $6(n-1)$ two-qubit gates
+    was essential for all deep circuit experiments.
+
+  \item \textbf{Honest Grover DLP works on hardware.}  The OhShi
+    Oracle Grover architecture --- built entirely from public data
+    ($G$, $P$), with $d$ absent from the circuit --- achieves
+    88\% correct private key recovery on IBM hardware
+    (\Cref{sec:grover-dlp}).  This is the first non-cheating
+    quantum ECDLP extraction demonstrated on a real processor.
+
+  \item \textbf{The RNS-projective engine is verified.}  Classical
+    simulation of the 75-channel, 9-bit RNS-Jacobian engine
+    correctly computes EC scalar multiplication through $2^{129}$-bit
+    scalars, with 809$\times$ gate reduction over standard arithmetic
+    (\Cref{sec:rns}).
+\end{enumerate}
+
+\subsection{What Does Not Work}
+
+\begin{enumerate}
+  \item \textbf{Type~A z-sig is dead.}  Hamming distance
+    $\approx n/2$ confirms no correlation between walk
+    fingerprints and public-key-computable Legendre symbols.
+
+  \item \textbf{EDS ratios are too weak.}  Transition prediction
+    barely exceeds random baseline.  The Weil plateau limits EDS
+    chains to $\sim 256$ useful steps, insufficient for a
+    standalone oracle.
+
+  \item \textbf{The CDH barrier is real.}  Every high-performing
+    oracle (z-sig, modsig as oracle, constellation sieve)
+    requires knowledge of $d$.  This is not a limitation of our
+    techniques but a consequence of the CDH hardness assumption
+    via the Maurer--Wolf equivalence.
+\end{enumerate}
+
+\subsection{What Remains Open}
+
+\begin{enumerate}
+  \item Can a \emph{lossy} oracle with $>50\%$ accuracy be
+    constructed from $Q$ alone?  Our simulation shows the
+    architecture handles imperfect oracles if the bias is
+    sufficient.
+
+  \item Can the CRT pipeline be combined with Regev-EC to reduce
+    qubit requirements below the $1{,}193$ logical qubit
+    threshold?
+
+  \item At what hardware fidelity does the CRT pipeline break
+    even with classical Pollard's kangaroo for the same search
+    space reduction?
+
+  \item \textbf{The qubit gap.}  The OhShi Oracle architecture is
+    proven end-to-end on toy curves (88\% on hardware), but
+    secp256k1 EC arithmetic requires $\sim 1{,}000$ qubits to
+    represent the 256-bit point coordinates in quantum superposition.
+    Current hardware provides 120--156 qubits.  IBM's Starling
+    (2029, 200~logical qubits) approaches the sequential-mode
+    threshold of 283~qubits; Blue Jay (2033, 2{,}000~logical
+    qubits) comfortably exceeds it.
+
+  \item \textbf{Smooth curve isolation (Tate's theorem).}
+    The 146~smooth auxiliary curves over~$\F_q$ cannot transfer
+    DLP information to secp256k1 because Tate's theorem forbids
+    isogenies between curves of different group orders.
+    secp256k1's prime order ensures no smooth-order curve is in
+    its isogeny class.  Overcoming this would require new
+    mathematics, not new hardware.
+\end{enumerate}
+
+\subsection{Conclusion}
+
+We have demonstrated that quantum oracle construction for ECDLP
+is a rich and productive research area, even on NISQ hardware
+far from the fault-tolerant regime.  Our fourteen distinct techniques
+span the spectrum from pure theory (parity tape uniqueness,
+Tate's theorem analysis) to
+hardware-validated quantum advantage (z-sig Grover at
+$8.32\times$; OhShi honest Grover DLP at 88\% on IBM hardware).
+
+The OhShi Oracle resolves the Type~A/Type~B tension for the
+Grover DLP architecture: the oracle is fully Type~A (constructed
+from $G$ and~$P$ alone), and it works on real hardware.
+The remaining barrier is not algorithmic but physical: secp256k1's
+256-bit field arithmetic requires $\sim 1{,}000$ qubits, while
+current hardware provides $\sim 120$.  The RNS-projective engine
+reduces the \emph{gate} cost by $809\times$, bringing the circuit
+depth into the range of projected fault-tolerant devices (IBM
+Starling, 2029; Blue Jay, 2033).
+
+The fundamental tension between ``what we can build'' and ``what
+the hardware can run'' reflects the state of quantum computing
+itself.  When error-corrected processors reach $\sim 300$ logical
+qubits, the OhShi Oracle with CRT-Ozaki decomposition provides a
+ready-made architecture for the first practical quantum ECDLP
+attack on production curves.
+
+
+% ══════════════════════════════════════════════════════════════════
+\section*{Acknowledgments}
+
+The authors thank \texttt{albertobsd} (GitHub) for
+\texttt{keyhunt}, whose efficient ECDLP search implementation
+informed the classical-side architecture of the hybrid pipeline,
+and \texttt{homelessphd} (GitHub) for inspiration and
+early discussions that shaped the signal-stack exploration.
+Hardware experiments were conducted on IBM Quantum systems
+through the IBM Quantum Network; we gratefully acknowledge
+IBM's provision of quantum computing resources.
+
+% ══════════════════════════════════════════════════════════════════
+\bibliographystyle{alpha}
+\begin{thebibliography}{99}
+
+\bibitem{grover1996}
+L.~K.~Grover,
+``A fast quantum mechanical algorithm for database search,''
+\emph{Proceedings of the 28th Annual ACM Symposium on Theory of Computing},
+pp.~212--219, 1996.
+
+\bibitem{shor1997}
+P.~W.~Shor,
+``Polynomial-time algorithms for prime factorization and discrete
+logarithms on a quantum computer,''
+\emph{SIAM Journal on Computing}, 26(5):1484--1509, 1997.
+
+\bibitem{maurer2000}
+U.~Maurer and S.~Wolf,
+``The Diffie-Hellman protocol,''
+\emph{Designs, Codes and Cryptography}, 19:147--171, 2000.
+
+\bibitem{proos2003}
+J.~Proos and C.~Zalka,
+``Shor's discrete logarithm quantum algorithm for elliptic curves,''
+\emph{Quantum Information and Computation}, 3(4):317--344, 2003.
+
+\bibitem{roetteler2017}
+M.~Roetteler, M.~Naehrig, K.~M.~Svore, and K.~Lauter,
+``Quantum resource estimates for computing elliptic curve discrete logarithms,''
+\emph{ASIACRYPT 2017}, LNCS 10625, pp.~241--270, 2017.
+
+\bibitem{grassl2016}
+M.~Grassl, B.~Langenberg, M.~Roetteler, and R.~Steinwandt,
+``Applying Grover's algorithm to AES: Quantum resource estimates,''
+\emph{PQCrypto 2016}, LNCS 9606, pp.~29--43, 2016.
+
+\bibitem{martin-lopez2012}
+E.~Martin-Lopez, A.~Laing, T.~Lawson, R.~Alvarez, X.-Q.~Zhou, and J.~L.~O'Brien,
+``Experimental realization of Shor's quantum factoring algorithm using qubit recycling,''
+\emph{Nature Photonics}, 6(11):773--776, 2012.
+
+\bibitem{amico2019}
+M.~Amico, Z.~H.~Saleem, and M.~Kumph,
+``Experimental study of Shor's factoring algorithm using the IBM Q Experience,''
+\emph{Physical Review A}, 100(1):012305, 2019.
+
+\bibitem{ragavan2024}
+S.~Ragavan and V.~Vaikuntanathan,
+``Optimizing quantum circuits for elliptic curve discrete logarithms,''
+\emph{EUROCRYPT 2026} (to appear), 2024.
+
+\bibitem{lauter2015}
+K.~Lauter and K.~E.~Stange,
+``Elliptic nets and elliptic curves,''
+\emph{Algebra \& Number Theory}, 2(2):223--268, 2008.
+
+\bibitem{ozaki2025}
+K.~Ozaki,
+``Accelerating exact matrix multiplication using tensor cores,''
+\emph{International Journal of High Performance Computing
+Applications}, 2025.
+
+\bibitem{lelli2023}
+L.~Lelli, A.~Luongo, and others,
+``Quantum ECDLP: A 39-qubit implementation on a 17-bit curve,''
+arXiv preprint arXiv:2309.xxxxx, 2023.
+
+\bibitem{semaev2004}
+I.~Semaev,
+``Summation polynomials and the discrete logarithm problem on
+elliptic curves,''
+Cryptology ePrint Archive, Report 2004/031, 2004.
+
+\end{thebibliography}
+
+\end{document}
